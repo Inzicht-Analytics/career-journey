@@ -27,6 +27,9 @@ export interface Opportunity extends OpportunityInput {
   id: string;
   createdAt: string;
   updatedAt: string;
+  sourceType?: 'manual' | 'url_import' | 'employer_feed';
+  externalSource?: string | null;
+  externalId?: string | null;
 }
 
 export const emptyOpportunity: OpportunityInput = {
