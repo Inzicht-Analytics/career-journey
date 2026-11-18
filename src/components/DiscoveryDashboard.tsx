@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import { ArrowUpRight, Check, ExternalLink, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
+import type { Opportunity } from '../types/opportunity';
+import {
+  addEmployerBoard, assessVacancy, loadEmployerBoards, loadImportedVacancies,
+  removeEmployerBoard, saveImportedVacancy, setBoardEnabled,
+  setVacancyReviewStatus, syncEmployerBoards, vacancyIsStale,
+  type BoardInput, type EmployerBoard, type ImportedVacancy, type ReviewStatus,
+} from '../lib/discovery';
+
+const emptyBoard: BoardInput = { employer_name: '', provider: 'greenhouse', board_token: '', region: '' };
+type Filter = 'new' | 'all' | 'saved' | 'dismissed';
+const dateLabel = (date: string | null) =>
+  date ? new Date(date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'Not yet';
+
+function safeHttps(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.href : null;
+  } catch { return null; }
+}
+
+export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSaved: (item: Opportunity) => void }) {
+  const [boards, setBoards] = useState<EmployerBoard[]>([]);
+  const [vacancies, setVacancies] = useState<ImportedVacancy[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [showBoardForm, setShowBoardForm] = useState(false);
+  const [boardForm, setBoardForm] = useState<BoardInput>(emptyBoard);
+  const [filter, setFilter] = useState<Filter>('new');
+  const [search, setSearch] = useState('');
+  const [threshold, setThreshold] = useState('0');
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([loadEmployerBoards(user.id), loadImportedVacancies(user.id)])
+      .then(([boardRows, jobRows]) => {
+        if (alive) { setBoards(boardRows); setVacancies(jobRows); }
+      }).catch(err => { if (alive) setError(err instanceof Error ? err.message : 'Could not load discovery data.'); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [user.id]);
+
+  const ranked = useMemo(() => vacancies
+    .map(job => ({ job, fit: assessVacancy(job), stale: vacancyIsStale(job) }))
+    .filter(({ job, fit }) => {
+      if (filter !== 'all' && job.review_status !== filter) return false;
+      if (fit.total < Number(threshold)) return false;
+      const term = search.trim().toLowerCase();
+      return !term || [job.title, job.employer_name, job.location ?? '', job.description ?? '']
+        .some(part => part.toLowerCase().includes(term));
+    }).sort((a, b) => b.fit.total - a.fit.total || b.job.retrieved_at.localeCompare(a.job.retrieved_at)),
+  [vacancies, search, filter, threshold]);
+
+  const newCount = vacancies.filter(v => v.review_status === 'new').length;
+  const enabledBoards = boards.filter(b => b.enabled).length;
+
+  async function addBoard(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(''); setNotice(''); setBusy('adding-board');
+    try {
+      if (boards.length >= 20) throw new Error('This first version supports up to 20 employer boards.');
+      await addEmployerBoard(user.id, boardForm);
+      setBoards(await loadEmployerBoards(user.id));
+      setBoardForm(emptyBoard); setShowBoardForm(false);
+      setNotice('Employer board added. Select “Refresh listings” to fetch its public vacancies.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not add the board.'); }
+    finally { setBusy(''); }
+  }
+
+  async function toggleBoard(board: EmployerBoard) {
+    setBusy('board-' + board.id); setError(''); setNotice('');
+    try {
+      await setBoardEnabled(user.id, board.id, !board.enabled);
+      setBoards(await loadEmployerBoards(user.id));
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update the board.'); }
+    finally { setBusy(''); }
+  }
+
+  async function deleteBoard(board: EmployerBoard) {
+    if (!window.confirm('Remove ' + board.employer_name + ' from your monitored boards? Imported vacancies will remain in your review queue.')) return;
+    setBusy('board-' + board.id); setError(''); setNotice('');
+    try {
+      await removeEmployerBoard(user.id, board.id);
+      setBoards(await loadEmployerBoards(user.id));
+      setNotice('Board removed. Previously imported vacancies remain available.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not remove the board.'); }
+    finally { setBusy(''); }
+  }
+
+  async function refresh() {
+    setBusy('refresh'); setError(''); setNotice('');
+    try {
+      const result = await syncEmployerBoards();
+      const [boardRows, jobRows] = await Promise.all([loadEmployerBoards(user.id), loadImportedVacancies(user.id)]);
+      setBoards(boardRows); setVacancies(jobRows);
+      const failures = result.boards.filter(b => b.error);
+      const skipped = result.boards.filter(b => b.skipped).length;
+      setNotice(result.total + ' listings retrieved across your configured employer boards.' +
+        (skipped ? ' ' + skipped + ' board(s) recently checked; skipped.' : '') +
+        (failures.length ? ' ' + failures.length + ' board(s) failed: ' + failures.map(b => b.employer).join(', ') + '. Check the board setup.' : '') +
+        ' Results are not a complete job-market search.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not sync boards.'); }
+    finally { setBusy(''); }
+  }
+
+  async function review(job: ImportedVacancy, status: ReviewStatus) {
+    setBusy('job-' + job.id); setError(''); setNotice('');
+    try {
+      await setVacancyReviewStatus(user.id, job.id, status);
+      setVacancies(current => current.map(item => item.id === job.id ? { ...item, review_status: status } : item));
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not update this vacancy.'); }
+    finally { setBusy(''); }
+  }
+
+  async function saveJob(job: ImportedVacancy) {
+    setBusy('job-' + job.id); setError(''); setNotice('');
+    try {
+      const saved = await saveImportedVacancy(user, job);
+      if (saved) onSaved(saved);
+      setVacancies(current => current.map(item => item.id === job.id ? { ...item, review_status: 'saved' } : item));
+      setNotice(saved ? 'Saved to My opportunities. Nothing has been submitted to the employer.' : 'This vacancy is already in My opportunities.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save this vacancy.'); }
+    finally { setBusy(''); }
+  }
+
+  if (loading) return <section className="page"><p className="intro">Loading employer boards and vacancies…</p></section>;
+
+  return <section className="page discovery-page">
+    <div className="eyebrow">DISCOVER · ASSESS · SHORTLIST</div>
+    <h1>Discover your <em>next move.</em></h1>
+    <p className="intro">Review public vacancies from employer career boards, ranked against your career preferences. Scores are indicative, not hiring predictions.</p>
+
+    <div className="discovery-stats">
+      <div className="stat-card"><span className="stat-label">New listings</span><strong>{newCount}</strong><small>Awaiting your review</small></div>
+      <div className="stat-card"><span className="stat-label">Monitored boards</span><strong>{enabledBoards}</strong><small>Greenhouse and Lever</small></div>
+      <div className="stat-card"><span className="stat-label">Total imported</span><strong>{vacancies.length}</strong><small>Most recent 500 displayed</small></div>
+    </div>
+
+    {error && <p className="form-error" role="alert">{error}</p>}
+    {notice && <p className="discovery-notice" role="status">{notice}</p>}
+
+    <div className="section-heading discovery-heading">
+      <div><div className="eyebrow">YOUR SOURCES</div><h2>Employer boards</h2></div>
+      <div className="discovery-actions">
+        <button className="button button-quiet" onClick={() => { setShowBoardForm(v => !v); setError(''); }} disabled={Boolean(busy)}>{showBoardForm ? <X size={15}/> : <Plus size={15}/>} {showBoardForm ? 'Cancel' : 'Add employer board'}</button>
+        <button className="button button-primary" onClick={() => void refresh()} disabled={Boolean(busy) || enabledBoards === 0}><RefreshCw size={15}/> {busy === 'refresh' ? 'Refreshing…' : 'Refresh listings'}</button>
+      </div>
+    </div>
+    {showBoardForm && <form className="board-form" onSubmit={addBoard}>
+      <p>Use the board token or site slug from an employer's <strong>official</strong> Greenhouse or Lever careers page. Do not paste an entire URL.</p>
+      <div className="board-form-grid">
+        <label>Employer name<input required maxLength={120} value={boardForm.employer_name} onChange={e => setBoardForm(v => ({ ...v, employer_name: e.target.value }))} placeholder="e.g. Employer name"/></label>
+        <label>Provider<select value={boardForm.provider} onChange={e => setBoardForm(v => ({ ...v, provider: e.target.value as BoardInput['provider'] }))}><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select></label>
+        <label>Board token / site slug<input required maxLength={100} autoComplete="off" value={boardForm.board_token} onChange={e => setBoardForm(v => ({ ...v, board_token: e.target.value }))} placeholder="From the official careers URL"/></label>
+        <label>Region / hiring market (optional)<input maxLength={120} value={boardForm.region} onChange={e => setBoardForm(v => ({ ...v, region: e.target.value }))} placeholder="e.g. South Africa / global remote"/></label>
+      </div>
+      <div className="discovery-actions"><button type="submit" className="button button-primary" disabled={Boolean(busy)}>Save board</button></div>
+    </form>}
+    {boards.length ? <div className="board-list">{boards.map(board => <article className="board-item" key={board.id}>
+      <div className="board-description"><strong>{board.employer_name}</strong><span>{board.provider === 'greenhouse' ? 'Greenhouse' : 'Lever'} · {board.region || 'Region not specified'} · Last checked {dateLabel(board.last_synced_at)}</span>{board.last_sync_status?.startsWith('error:') && <small className="caveat">Last sync failed — verify the token and provider.</small>}</div>
+      <div className="board-controls"><label className="board-toggle"><input type="checkbox" checked={board.enabled} disabled={Boolean(busy)} onChange={() => void toggleBoard(board)}/> Enabled</label><button className="delete-button" title="Remove board" aria-label={'Remove ' + board.employer_name} disabled={Boolean(busy)} onClick={() => void deleteBoard(board)}><Trash2 size={16}/></button></div>
+    </article>)}</div> : <div className="discovery-empty"><strong>No employer boards configured</strong><p>Add a verified employer's Greenhouse or Lever board to begin importing real vacancies. This is a curated feed, not a global web search.</p></div>}
+
+    <div className="section-heading discovery-heading listings-heading">
+      <div><div className="eyebrow">EXPLAINABLE MATCHING</div><h2>Ranked vacancies</h2></div>
+      <span className="subtle">Role 20% · Skills 20% · Industry 10% · Seniority 15% · Remote/market 15% · Salary 20%</span>
+    </div>
+    <div className="discovery-toolbar">
+      <label className="search-field"><Search size={16}/><input aria-label="Search imported vacancies" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search imported job titles, employers, or keywords"/></label>
+      <label className="discovery-select">Review status<select value={filter} onChange={e => setFilter(e.target.value as Filter)}><option value="new">New</option><option value="all">All</option><option value="saved">Saved</option><option value="dismissed">Dismissed</option></select></label>
+      <label className="discovery-select">Minimum fit<select value={threshold} onChange={e => setThreshold(e.target.value)}><option value="0">Any score</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option></select></label>
+    </div>
+
+    {ranked.length ? <div className="discovery-list">{ranked.map(({ job, fit, stale }) => <article className="vacancy-card" key={job.id}>
+      <div className="vacancy-titleline"><div><span className="opp-company">{job.employer_name}</span><h3>{job.title}</h3></div><div className="vacancy-score"><strong>{fit.total}<small>/100</small></strong><span>Indicative fit</span></div></div>
+      <div className="opp-meta"><span>{job.location || 'Location not specified'}</span><span>{job.provider === 'greenhouse' ? 'Greenhouse' : 'Lever'}</span><span>Checked {dateLabel(job.retrieved_at)}</span>{stale && <span className="stale-label">Stale — verify posting</span>}</div>
+      <p className="vacancy-summary">{job.description ? job.description.slice(0, 290) + (job.description.length > 290 ? '…' : '') : 'Description not supplied by the board. Read the full job advert for requirements.'}</p>
+      <p className="vacancy-context">{fit.summary} Salary and South African hiring eligibility must be confirmed with the employer.</p>
+      <div className="vacancy-actions">
+        {safeHttps(job.canonical_url) && <a className="text-button" href={safeHttps(job.canonical_url)!} target="_blank" rel="noopener noreferrer">Original advert <ExternalLink size={14}/></a>}
+        {job.review_status === 'saved' ? <span className="vacancy-saved"><Check size={14}/> Saved to tracker</span> : <>
+          <button className="button button-primary" disabled={Boolean(busy)} onClick={() => void saveJob(job)}><Plus size={14}/> {busy === 'job-' + job.id ? 'Saving…' : 'Save to opportunities'}</button>
+          {job.review_status !== 'dismissed' && <button className="button button-quiet" disabled={Boolean(busy)} onClick={() => void review(job, 'dismissed')}>Dismiss</button>}
+          {job.review_status === 'dismissed' && <button className="button button-quiet" disabled={Boolean(busy)} onClick={() => void review(job, 'new')}>Restore</button>}
+        </>}
+      </div>
+      <details className="assessment-details"><summary>Why this scored {fit.total}/100 <ArrowUpRight size={12}/></summary>
+        <div className="assessment-body">{fit.dimensions.map(d => <div className="assessment-line" key={d.key}><div><strong>{d.label} ({d.weight}%)</strong><small>{d.evidence.join(' · ')}</small>{d.caveat && <small className="caveat">{d.caveat}</small>}</div><b>{d.score}<small>/100</small></b></div>)}
+        {fit.flags.length > 0 && <div className="flag-list"><strong>Check before applying</strong>{fit.flags.map(flag => <span key={flag}>• {flag}</span>)}</div>}
+      </details>
+    </article>)}</div> : <div className="discovery-empty"><strong>{vacancies.length ? 'No listings match these filters' : 'No imported vacancies yet'}</strong><p>{vacancies.length ? 'Try changing your search, status or minimum fit.' : 'Add an employer board above and select Refresh listings. Source data must be available from the employer’s public board API.'}</p></div>}
+    <p className="discovery-footnote">Imported listings are public employer-board data, not job applications. Scores depend on the wording available and may miss important requirements. Always confirm the advert is current, the role can hire in South Africa, whether it is truly remote, and salary in comparable units before applying.</p>
+  </section>;
+}
