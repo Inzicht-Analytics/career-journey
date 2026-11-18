@@ -1,0 +1,71 @@
+import type { User } from '@supabase/supabase-js';
+import { supabase } from './supabase';
+import { assessFit } from './scoring';
+import type { Opportunity, OpportunityStatus } from '../types/opportunity';
+
+type OpportunityRow = {
+  id: string; title: string; company: string; location: string | null;
+  source_url: string | null; description: string | null;
+  employment_type: string | null; work_arrangement: string | null;
+  salary_min: number | string | null; salary_max: number | string | null;
+  salary_currency: string | null; salary_period: string | null;
+  status: string; notes: string | null; created_at: string; updated_at: string;
+};
+
+const fromRow = (row: OpportunityRow): Opportunity => ({
+  id: row.id, title: row.title, company: row.company ?? '',
+  sourceUrl: row.source_url ?? '', location: row.location ?? '',
+  workArrangement: row.work_arrangement ?? 'unknown',
+  employmentType: row.employment_type === 'permanent' || row.employment_type === 'contract'
+    ? row.employment_type : 'unknown',
+  seniority: 'unknown', industry: '', description: row.description ?? '',
+  salaryMin: row.salary_min == null ? null : Number(row.salary_min),
+  salaryMax: row.salary_max == null ? null : Number(row.salary_max),
+  salaryCurrency: row.salary_currency ?? 'ZAR',
+  salaryPeriod: ['hour','day','month','year'].includes(row.salary_period ?? '')
+    ? row.salary_period as Opportunity['salaryPeriod'] : 'unknown',
+  status: row.status === 'ready_to_apply' ? 'preparing' : row.status as OpportunityStatus,
+  notes: row.notes ?? '', createdAt: row.created_at, updatedAt: row.updated_at,
+});
+
+const toRow = (item: Opportunity, userId: string) => {
+  const fit = assessFit(item);
+  return {
+    id: item.id, user_id: userId, title: item.title.trim(),
+    company: item.company.trim(), location: item.location || null,
+    source_type: 'manual', source_url: item.sourceUrl || null,
+    description: item.description || null,
+    employment_type: ['permanent','contract'].includes(item.employmentType) ? item.employmentType : 'unknown',
+    work_arrangement: ['remote','hybrid','onsite'].includes(item.workArrangement) ? item.workArrangement : 'unknown',
+    salary_min: item.salaryMin, salary_max: item.salaryMax,
+    salary_currency: item.salaryCurrency || null,
+    salary_period: item.salaryPeriod || 'unknown',
+    status: item.status === 'preparing' ? 'ready_to_apply' : item.status,
+    fit_score: fit.total, fit_breakdown: fit.dimensions, screening_flags: fit.flags,
+    notes: item.notes || null, updated_at: item.updatedAt,
+  };
+};
+
+export async function loadCloudOpportunities(user: User): Promise<Opportunity[]> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.from('opportunities')
+    .select('id,title,company,location,source_url,description,employment_type,work_arrangement,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at')
+    .eq('user_id', user.id).order('updated_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map(row => fromRow(row as OpportunityRow));
+}
+
+export async function saveCloudOpportunities(items: Opportunity[], user: User): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  if (!items.length) return;
+  const { error } = await supabase.from('opportunities').upsert(
+    items.map(item => toRow(item, user.id)), { onConflict: 'id' },
+  );
+  if (error) throw error;
+}
+
+export async function deleteCloudOpportunity(id: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { error } = await supabase.from('opportunities').delete().eq('id', id);
+  if (error) throw error;
+}
