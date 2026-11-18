@@ -7,6 +7,7 @@ type OpportunityRow = {
   id: string; title: string; company: string; location: string | null;
   source_url: string | null; description: string | null;
   employment_type: string | null; work_arrangement: string | null;
+  seniority: string | null; industry: string | null;
   salary_min: number | string | null; salary_max: number | string | null;
   salary_currency: string | null; salary_period: string | null;
   status: string; notes: string | null; created_at: string; updated_at: string;
@@ -16,9 +17,9 @@ const fromRow = (row: OpportunityRow): Opportunity => ({
   id: row.id, title: row.title, company: row.company ?? '',
   sourceUrl: row.source_url ?? '', location: row.location ?? '',
   workArrangement: row.work_arrangement ?? 'unknown',
-  employmentType: row.employment_type === 'permanent' || row.employment_type === 'contract'
-    ? row.employment_type : 'unknown',
-  seniority: 'unknown', industry: '', description: row.description ?? '',
+  employmentType: ['permanent','contract','either'].includes(row.employment_type ?? '')
+    ? row.employment_type as Opportunity['employmentType'] : 'unknown',
+  seniority: row.seniority ?? 'unknown', industry: row.industry ?? '', description: row.description ?? '',
   salaryMin: row.salary_min == null ? null : Number(row.salary_min),
   salaryMax: row.salary_max == null ? null : Number(row.salary_max),
   salaryCurrency: row.salary_currency ?? 'ZAR',
@@ -35,8 +36,9 @@ const toRow = (item: Opportunity, userId: string) => {
     company: item.company.trim(), location: item.location || null,
     source_type: 'manual', source_url: item.sourceUrl || null,
     description: item.description || null,
-    employment_type: ['permanent','contract'].includes(item.employmentType) ? item.employmentType : 'unknown',
+    employment_type: item.employmentType,
     work_arrangement: ['remote','hybrid','onsite'].includes(item.workArrangement) ? item.workArrangement : 'unknown',
+    seniority: item.seniority || null, industry: item.industry || null,
     salary_min: item.salaryMin, salary_max: item.salaryMax,
     salary_currency: item.salaryCurrency || null,
     salary_period: item.salaryPeriod || 'unknown',
@@ -49,7 +51,7 @@ const toRow = (item: Opportunity, userId: string) => {
 export async function loadCloudOpportunities(user: User): Promise<Opportunity[]> {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.from('opportunities')
-    .select('id,title,company,location,source_url,description,employment_type,work_arrangement,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at')
+    .select('id,title,company,location,source_url,description,employment_type,work_arrangement,seniority,industry,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at')
     .eq('user_id', user.id).order('updated_at', { ascending: false });
   if (error) throw error;
   return (data ?? []).map(row => fromRow(row as OpportunityRow));
