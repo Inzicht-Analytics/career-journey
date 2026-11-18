@@ -36,7 +36,7 @@ See [Supabase setup](docs/SUPABASE_SETUP.md) for local configuration and authent
 3. Copy `.env.example` to `.env.local` and add the project's publishable key.
 4. Run `npm run dev`.
 
-The Supabase database schema and private document bucket have been provisioned. The app's sign-in and persistent data workflows are still being integrated; until then, the existing prototype's local storage behaviour may remain active.
+The Supabase database schema and private document bucket are provisioned. The current feature branch now includes email magic-link authentication and RLS-backed opportunity loading, saving and deletion. Auth redirect URLs and SMTP still need project configuration, followed by a real sign-in and end-to-end persistence test.
 
 ## Scripts
 
