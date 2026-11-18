@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, LayoutDashboard, Plus, Search, Target, X, ExternalLink, Trash2, SlidersHorizontal } from 'lucide-react';
 import { assessFit, scoreWeights } from './lib/scoring';
-import { loadOpportunities, saveOpportunities } from './lib/storage';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
+import { loadCloudOpportunities, saveCloudOpportunities, deleteCloudOpportunity } from './lib/opportunities';
+import type { Session, User } from '@supabase/supabase-js';
 import { emptyOpportunity, statusLabels, type Opportunity, type OpportunityInput, type OpportunityStatus } from './types/opportunity';
 
 type Tab = 'overview' | 'opportunities' | 'profile';
@@ -10,8 +12,51 @@ const focusRoles = ['Lead Technical Business Analyst', 'Senior Technical Busines
 const statuses = Object.keys(statusLabels) as OpportunityStatus[];
 
 function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authMessage, setAuthMessage] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) { setAuthReady(true); return; }
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) setAuthError(error.message);
+      setSession(data.session);
+      setAuthReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  async function requestMagicLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setAuthBusy(true); setAuthError(''); setAuthMessage('');
+    const { error } = await supabase.auth.signInWithOtp({
+      email: authEmail.trim(),
+      options: { emailRedirectTo: window.location.origin, shouldCreateUser: true },
+    });
+    if (error) setAuthError(error.message);
+    else setAuthMessage('Check your inbox for your secure sign-in link.');
+    setAuthBusy(false);
+  }
+
+  if (!authReady) return <div className="auth-screen"><div className="auth-card">Loading your private workspace…</div></div>;
+  if (!isSupabaseConfigured || !supabase) return <div className="auth-screen"><div className="auth-card"><div className="eyebrow">MY CAREER JOURNEY</div><h1>Private career workspace</h1><p>Connect the dedicated Career Journey Supabase project by setting VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.</p></div></div>;
+  if (!session) return <div className="auth-screen"><form className="auth-card" onSubmit={requestMagicLink}><div className="eyebrow">MY CAREER JOURNEY</div><h1>Your next chapter<br/><em>starts here.</em></h1><p>Sign in with a secure email link. Your opportunities are private to your account.</p><label>Email address<input type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com"/></label>{authError && <p className="form-error" role="alert">{authError}</p>}{authMessage && <p role="status">{authMessage}</p>}<button className="button button-primary" disabled={authBusy}>{authBusy ? 'Sending…' : 'Email me a sign-in link'}</button></form></div>;
+
+  return <CareerWorkspace user={session.user} onSignOut={async () => { await supabase.auth.signOut(); }} />;
+}
+
+function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
   const [tab, setTab] = useState<Tab>('overview');
-  const [items, setItems] = useState<Opportunity[]>(() => loadOpportunities());
+  const [items, setItems] = useState<Opportunity[]>([]);
+  const [dataReady, setDataReady] = useState(false);
+  const [syncError, setSyncError] = useState('');
   const [showCapture, setShowCapture] = useState(false);
   const [editing, setEditing] = useState<Opportunity | null>(null);
   const [search, setSearch] = useState('');
@@ -19,7 +64,25 @@ function App() {
   const [form, setForm] = useState<OpportunityInput>(emptyOpportunity);
   const [formError, setFormError] = useState('');
 
-  useEffect(() => { saveOpportunities(items); }, [items]);
+  useEffect(() => {
+    let active = true;
+    loadCloudOpportunities(user).then(rows => {
+      if (active) { setItems(rows); setDataReady(true); setSyncError(''); }
+    }).catch(error => {
+      if (active) { setSyncError(error instanceof Error ? error.message : 'Could not load your saved opportunities.'); setDataReady(true); }
+    });
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!dataReady || !items.length) return;
+    const timer = window.setTimeout(() => {
+      saveCloudOpportunities(items, user).then(() => setSyncError('')).catch(error => {
+        setSyncError(error instanceof Error ? error.message : 'Could not sync your changes.');
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [items, user, dataReady]);
 
   const activeItems = items.filter(item => item.status !== 'archived' && item.status !== 'rejected' && item.status !== 'withdrawn');
   const strongMatches = activeItems.filter(item => assessFit(item).total >= 80).length;
@@ -68,7 +131,7 @@ function App() {
     setItems(current => current.map(item => item.id === id ? { ...item, status, updatedAt: new Date().toISOString() } : item));
   }
   function removeItem(id: string) {
-    if (window.confirm('Delete this saved opportunity from this browser?')) setItems(current => current.filter(item => item.id !== id));
+    if (window.confirm('Delete this saved opportunity from your account?')) { setItems(current => current.filter(item => item.id !== id)); deleteCloudOpportunity(id).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not delete the opportunity.')); }
   }
 
   return (
@@ -85,7 +148,7 @@ function App() {
       </aside>
 
       <main className="main-area">
-        <header className="topbar"><div className="breadcrumb">MY CAREER JOURNEY <span>/</span> {tab.toUpperCase()}</div><button className="button button-primary" onClick={openNew}><Plus size={17} /> Add opportunity</button></header>
+        <header className="topbar"><div className="breadcrumb">MY CAREER JOURNEY <span>/</span> {tab.toUpperCase()}</div><div className="topbar-actions"><button className="button button-primary" onClick={openNew}><Plus size={17} /> Add opportunity</button><button className="button button-quiet" onClick={() => void onSignOut()}>Sign out</button></div></header>{syncError && <div className="sync-notice" role="alert">Sync issue: {syncError}</div>}{!dataReady && <div className="sync-notice">Loading your saved opportunities…</div>}
 
         {tab === 'overview' && <section className="page">
           <div className="eyebrow">YOUR NEXT CHAPTER</div><h1>A thoughtful next step<br />starts <em>here.</em></h1>
@@ -123,7 +186,7 @@ function App() {
         {formError && <p className="form-error" role="alert">{formError}</p>}
         <div className="modal-actions"><button type="button" className="button button-quiet" onClick={() => setShowCapture(false)}>Cancel</button><button type="submit" className="button button-primary">{editing ? 'Save changes' : 'Save & assess fit'}</button></div>
       </form></div>}
-      <div className="mobile-search"><SlidersHorizontal size={16}/><span>Private career workspace · saved on this device</span><FileText size={16}/></div>
+      <div className="mobile-search"><SlidersHorizontal size={16}/><span>Private career workspace · synced to your account</span><FileText size={16}/></div>
     </div>
   );
 }
