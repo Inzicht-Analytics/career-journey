@@ -49,7 +49,7 @@ function App() {
   if (!isSupabaseConfigured || !supabase) return <div className="auth-screen"><div className="auth-card"><div className="eyebrow">MY CAREER JOURNEY</div><h1>Private career workspace</h1><p>Connect the dedicated Career Journey Supabase project by setting VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.</p></div></div>;
   if (!session) return <div className="auth-screen"><form className="auth-card" onSubmit={requestMagicLink}><div className="eyebrow">MY CAREER JOURNEY</div><h1>Your next chapter<br/><em>starts here.</em></h1><p>Sign in with a secure email link. Your opportunities are private to your account.</p><label>Email address<input type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com"/></label>{authError && <p className="form-error" role="alert">{authError}</p>}{authMessage && <p role="status">{authMessage}</p>}<button className="button button-primary" disabled={authBusy}>{authBusy ? 'Sending…' : 'Email me a sign-in link'}</button></form></div>;
 
-  return <CareerWorkspace user={session.user} onSignOut={async () => { await supabase.auth.signOut(); }} />;
+  return <CareerWorkspace user={session.user} onSignOut={async () => { await supabase?.auth.signOut(); }} />;
 }
 
 function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
