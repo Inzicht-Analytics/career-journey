@@ -38,7 +38,7 @@ function matches(text: string, terms: string[]) {
 
 function ratioScore(hits: number, total: number, floor = 25) {
   if (!total) return 50;
-  return Math.round(floor + (hits / total) * (100 - floor));
+  return Math.min(100, Math.round(floor + (hits / total) * (100 - floor)));
 }
 
 function monthlyZar(value: number, currency: string, period: string): number | null {
