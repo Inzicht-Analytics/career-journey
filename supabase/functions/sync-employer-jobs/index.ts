@@ -1,96 +1,197 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const cors = {
-  'Access-Control-Allow-Origin': Deno.env.get('APP_ORIGIN') ?? 'null',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Content-Type': 'application/json',
+  'Content-Type': 'application/json; charset=utf-8',
 };
 
-type Board = { id: string; employer_name: string; provider: 'greenhouse' | 'lever'; board_token: string; region: string | null };
-type Job = { external_job_id: string; title: string; employer_name: string; location_text: string; canonical_url: string; description_text: string | null; published_at: string | null };
+type Provider = 'greenhouse' | 'lever';
+type Board = {
+  id: string;
+  employer_name: string;
+  provider: Provider;
+  board_token: string;
+  last_synced_at: string | null;
+};
+type Job = {
+  external_id: string;
+  title: string;
+  employer_name: string;
+  location: string | null;
+  canonical_url: string;
+  description: string | null;
+  published_at: string | null;
+  source_updated_at: string | null;
+};
 
-function cleanText(value: unknown): string {
-  return typeof value === 'string' ? value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 30000) : '';
+const MAX_BOARDS = 20;
+const MAX_JOBS_PER_BOARD = 300;
+const MAX_RESPONSE_BYTES = 5_000_000;
+const FIVE_MINUTES = 5 * 60 * 1000;
+
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: cors });
 }
 
-async function greenhouse(board: Board): Promise<Job[]> {
-  const token = encodeURIComponent(board.board_token);
-  const response = await fetch(`https://boards-api.greenhouse.io/v1/boards/${token}/jobs?content=true`, {
-    headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok) throw new Error(`Greenhouse board ${board.employer_name}: HTTP ${response.status}`);
-  const data = await response.json();
-  return (Array.isArray(data.jobs) ? data.jobs : []).map((item: Record<string, unknown>) => ({
-    external_job_id: String(item.id ?? ''),
-    title: cleanText(item.title),
-    employer_name: board.employer_name,
-    location_text: cleanText((item.location as Record<string, unknown> | undefined)?.name),
-    canonical_url: cleanText(item.absolute_url),
-    description_text: cleanText(item.content),
-    published_at: typeof item.updated_at === 'string' ? item.updated_at : null,
-  })).filter((job: Job) => job.external_job_id && job.title && job.canonical_url);
+function cleanText(value: unknown, length = 30000): string {
+  return typeof value === 'string'
+    ? value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/\s+/g, ' ').trim().slice(0, length)
+    : '';
 }
 
-async function lever(board: Board): Promise<Job[]> {
+function safeDate(value: unknown): string | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+
+function safeUrl(value: unknown): string {
+  if (typeof value !== 'string' || value.length > 4000) return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch { return ''; }
+}
+
+async function limitedJson(response: Response): Promise<unknown> {
+  if (!response.ok) throw new Error('Provider returned HTTP ' + response.status);
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('Provider returned an empty response');
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error('Provider response exceeded the size limit');
+    }
+    parts.push(value);
+  }
+  const combined = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) { combined.set(part, offset); offset += part.byteLength; }
+  return JSON.parse(new TextDecoder().decode(combined));
+}
+
+function toRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+async function fetchBoard(board: Board): Promise<Job[]> {
+  if (!/^[a-zA-Z0-9_-]{2,100}$/.test(board.board_token)) throw new Error('Invalid board token');
+  if (board.provider !== 'greenhouse' && board.provider !== 'lever') throw new Error('Unsupported board provider');
   const token = encodeURIComponent(board.board_token);
-  const response = await fetch(`https://api.lever.co/v0/postings/${token}?mode=json`, {
-    headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000),
+  // Only fixed, allowlisted ATS hosts; do not fetch arbitrary user-provided URLs.
+  const url = board.provider === 'greenhouse'
+    ? 'https://boards-api.greenhouse.io/v1/boards/' + token + '/jobs?content=true'
+    : 'https://api.lever.co/v0/postings/' + token + '?mode=json';
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(12000),
   });
-  if (!response.ok) throw new Error(`Lever board ${board.employer_name}: HTTP ${response.status}`);
-  const data = await response.json();
-  return (Array.isArray(data) ? data : []).map((item: Record<string, unknown>) => {
-    const categories = item.categories as Record<string, unknown> | undefined;
-    const lists = Array.isArray(item.lists) ? item.lists as Array<Record<string, unknown>> : [];
+  const payload = await limitedJson(response);
+  const jobs = board.provider === 'greenhouse'
+    ? toRecord(payload).jobs
+    : payload;
+  if (!Array.isArray(jobs)) throw new Error('Unexpected provider response format');
+
+  return jobs.slice(0, MAX_JOBS_PER_BOARD).map((value: unknown): Job => {
+    const item = toRecord(value);
+    if (board.provider === 'greenhouse') {
+      return {
+        external_id: String(item.id ?? ''), title: cleanText(item.title, 350),
+        employer_name: board.employer_name,
+        location: cleanText(toRecord(item.location).name, 350) || null,
+        canonical_url: safeUrl(item.absolute_url),
+        description: cleanText(item.content) || null,
+        published_at: null,
+        source_updated_at: safeDate(item.updated_at),
+      };
+    }
+    const lists = Array.isArray(item.lists) ? item.lists.map(toRecord) : [];
+    const description = [item.descriptionPlain ?? item.description, ...lists.map(list => list.content)];
     return {
-      external_job_id: String(item.id ?? ''),
-      title: cleanText(item.text),
+      external_id: String(item.id ?? ''), title: cleanText(item.text, 350),
       employer_name: board.employer_name,
-      location_text: cleanText(categories?.location),
-      canonical_url: cleanText(item.hostedUrl),
-      description_text: cleanText([item.description, ...lists.map(list => list.content)].join(' ')),
-      published_at: typeof item.createdAt === 'number' ? new Date(item.createdAt).toISOString() : null,
+      location: cleanText(toRecord(item.categories).location, 350) || null,
+      canonical_url: safeUrl(item.hostedUrl),
+      description: cleanText(description.filter(part => typeof part === 'string').join(' ')) || null,
+      published_at: safeDate(item.createdAt),
+      source_updated_at: null,
     };
-  }).filter((job: Job) => job.external_job_id && job.title && job.canonical_url);
+  }).filter(job => job.external_id && job.title && job.canonical_url);
 }
 
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Method not allowed' }), { status: 405, headers: cors });
+  if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
-  const authorization = request.headers.get('Authorization');
-  if (!authorization?.startsWith('Bearer ')) return new Response(JSON.stringify({ error: 'Authentication required' }), { status: 401, headers: cors });
+  const authorization = request.headers.get('Authorization') ?? '';
+  if (!authorization.startsWith('Bearer ')) return json({ error: 'Authentication required' }, 401);
+  const projectUrl = Deno.env.get('SUPABASE_URL');
+  const apiKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!projectUrl || !apiKey) return json({ error: 'Function configuration is incomplete' }, 500);
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  if (!supabaseUrl || !anonKey) return new Response(JSON.stringify({ error: 'Function environment is incomplete' }), { status: 500, headers: cors });
+  // User-scoped client: reads and writes respect each table's RLS policies.
+  const database = createClient(projectUrl, apiKey, { global: { headers: { Authorization: authorization } } });
+  const { data: { user }, error: authError } = await database.auth.getUser(authorization.slice(7));
+  if (authError || !user) return json({ error: 'Invalid session' }, 401);
 
-  const supabase = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return new Response(JSON.stringify({ error: 'Invalid session' }), { status: 401, headers: cors });
+  const { data, error: boardsError } = await database.from('employer_boards')
+    .select('id,employer_name,provider,board_token,last_synced_at')
+    .eq('user_id', user.id).eq('enabled', true).limit(MAX_BOARDS);
+  if (boardsError) return json({ error: 'Could not load employer boards' }, 500);
 
-  const { data: boards, error: boardError } = await supabase.from('employer_boards')
-    .select('id,employer_name,provider,board_token,region')
-    .eq('user_id', user.id).eq('enabled', true);
-  if (boardError) return new Response(JSON.stringify({ error: 'Could not load configured boards' }), { status: 500, headers: cors });
-
-  const outcomes: Array<{ employer: string; count: number; error?: string }> = [];
+  const outcomes: Array<{ employer: string; count: number; skipped?: boolean; error?: string }> = [];
   let total = 0;
-  for (const board of (boards ?? []) as Board[]) {
+
+  for (const board of (data ?? []) as Board[]) {
+    if (board.last_synced_at && Date.now() - Date.parse(board.last_synced_at) < FIVE_MINUTES) {
+      outcomes.push({ employer: board.employer_name, count: 0, skipped: true });
+      continue;
+    }
     try {
-      const jobs = board.provider === 'greenhouse' ? await greenhouse(board) : await lever(board);
+      const jobs = await fetchBoard(board);
+      const now = new Date();
       if (jobs.length) {
-        const rows = jobs.map(job => ({ ...job, user_id: user.id, employer_board_id: board.id, provider: board.provider, retrieved_at: new Date().toISOString() }));
-        const { error } = await supabase.from('discovered_jobs').upsert(rows, { onConflict: 'user_id,provider,external_job_id', ignoreDuplicates: false });
+        const rows = jobs.map(job => ({
+          ...job,
+          user_id: user.id,
+          employer_board_id: board.id,
+          provider: board.provider,
+          retrieved_at: now.toISOString(),
+          stale_at: new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+        }));
+        // No review_status in the upsert: keep the user's saved/dismissed choices.
+        const { error } = await database.from('imported_vacancies').upsert(rows, {
+          onConflict: 'user_id,provider,external_id',
+        });
         if (error) throw error;
       }
-      await supabase.from('employer_boards').update({ last_synced_at: new Date().toISOString() }).eq('id', board.id).eq('user_id', user.id);
+      const { error: boardUpdateError } = await database.from('employer_boards')
+        .update({ last_synced_at: now.toISOString(), last_sync_status: 'ok' })
+        .eq('id', board.id).eq('user_id', user.id);
+      if (boardUpdateError) throw boardUpdateError;
       total += jobs.length;
       outcomes.push({ employer: board.employer_name, count: jobs.length });
     } catch (error) {
-      outcomes.push({ employer: board.employer_name, count: 0, error: error instanceof Error ? error.message : 'Provider request failed' });
+      const message = error instanceof Error ? error.message : 'Provider request failed';
+      await database.from('employer_boards')
+        .update({ last_sync_status: 'error: ' + message.slice(0, 180) })
+        .eq('id', board.id).eq('user_id', user.id);
+      outcomes.push({ employer: board.employer_name, count: 0, error: message });
     }
   }
 
-  return new Response(JSON.stringify({ total, boards: outcomes, message: 'Results are employer-board vacancies, not a complete global job index.' }), { status: 200, headers: cors });
+  return json({
+    total,
+    boards: outcomes,
+    message: 'Employer-specific public ATS feeds only. Listings, salaries and South Africa hiring eligibility need independent verification.',
+  });
 });
