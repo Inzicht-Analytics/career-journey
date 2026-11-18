@@ -57,11 +57,10 @@ export async function loadCloudOpportunities(user: User): Promise<Opportunity[]>
   return (data ?? []).map(row => fromRow(row as OpportunityRow));
 }
 
-export async function saveCloudOpportunities(items: Opportunity[], user: User): Promise<void> {
+export async function saveCloudOpportunity(item: Opportunity, user: User): Promise<void> {
   if (!supabase) throw new Error('Supabase is not configured.');
-  if (!items.length) return;
   const { error } = await supabase.from('opportunities').upsert(
-    items.map(item => toRow(item, user.id)), { onConflict: 'id' },
+    toRow(item, user.id), { onConflict: 'id' },
   );
   if (error) throw error;
 }
