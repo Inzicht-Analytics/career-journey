@@ -20,7 +20,7 @@ Career Journey uses its own Supabase project, separate from Feno.
 
 The client now uses Supabase Auth email magic links via `signInWithOtp`. Email auth is enabled by default on Supabase projects. Set the Site URL to the deployed Career Journey origin and allow each exact redirect origin used for local development and production. The app redirects back to the current origin after the user clicks the link.
 
-Supabase's default email service is intended for evaluation and has restrictive sending limits / recipient requirements. Before relying on sign-in for regular use, configure a custom SMTP provider in Authentication → SMTP Settings and verify the sender domain. Never commit SMTP credentials.
+Supabase's built-in email service is evaluation-only: it sends only to email addresses belonging to the Supabase organisation team and is currently limited to 2 messages per hour. Before relying on sign-in for regular use, configure a custom SMTP provider in Authentication → SMTP Settings and verify the sender domain. Never commit SMTP credentials. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp).
 
 ## Data persistence
 
