@@ -15,18 +15,28 @@ A private, personal job-search workspace for managing opportunities, evaluating 
 ## Stack
 
 - React + TypeScript + Vite
-- Supabase for authentication, Postgres and file storage (dedicated project to be provisioned)
+- Supabase for authentication, Postgres and private file storage
 - GitHub Actions for CI
 - Vercel is the planned hosting target
+
+## Supabase project
+
+A dedicated Supabase project has been provisioned:
+
+- Project ref: `duujovqubfxidurbtnrj`
+- Region: London (`eu-west-2`)
+- Project URL: `https://duujovqubfxidurbtnrj.supabase.co`
+
+See [Supabase setup](docs/SUPABASE_SETUP.md) for local configuration and authentication setup. Never use Feno's Supabase credentials.
 
 ## Getting started
 
 1. Install Node.js (current LTS) and npm.
 2. Run `npm install`.
-3. Copy `.env.example` to `.env.local` and fill in the dedicated Supabase project values when provisioned.
+3. Copy `.env.example` to `.env.local` and add the project's publishable key.
 4. Run `npm run dev`.
 
-The app shell currently runs without Supabase credentials. Authentication and persistence are not enabled until a dedicated Supabase project is configured.
+The Supabase database schema and private document bucket have been provisioned. The app's sign-in and persistent data workflows are still being integrated; until then, the existing prototype's local storage behaviour may remain active.
 
 ## Scripts
 
@@ -41,9 +51,10 @@ The app shell currently runs without Supabase credentials. Authentication and pe
 - `docs/PRODUCT_REQUIREMENTS.md` — product scope and acceptance criteria
 - `docs/ARCHITECTURE.md` — technical architecture and boundaries
 - `docs/DECISIONS.md` — recorded architecture decisions
+- `docs/SUPABASE_SETUP.md` — provisioned backend and local setup
 - `supabase/migrations/` — database migrations
 - `.github/workflows/` — CI
 
 ## Security
 
-Never commit secrets or real CV / application documents. Use environment variables for public client configuration, and keep service-role keys server-side only. All user-owned records must be protected by database RLS.
+Never commit secrets or real CV / application documents. Use only the publishable key in browser configuration; keep secret/service-role keys server-side only. All user-owned records are protected by database RLS.
