@@ -11,6 +11,7 @@ type OpportunityRow = {
   salary_min: number | string | null; salary_max: number | string | null;
   salary_currency: string | null; salary_period: string | null;
   status: string; notes: string | null; created_at: string; updated_at: string;
+  source_type: string | null; external_source: string | null; external_id: string | null;
 };
 
 const fromRow = (row: OpportunityRow): Opportunity => ({
@@ -27,6 +28,8 @@ const fromRow = (row: OpportunityRow): Opportunity => ({
     ? row.salary_period as Opportunity['salaryPeriod'] : 'unknown',
   status: row.status === 'ready_to_apply' ? 'preparing' : row.status as OpportunityStatus,
   notes: row.notes ?? '', createdAt: row.created_at, updatedAt: row.updated_at,
+  sourceType: row.source_type === 'employer_feed' ? 'employer_feed' : row.source_type === 'url_import' ? 'url_import' : 'manual',
+  externalSource: row.external_source, externalId: row.external_id,
 });
 
 const toRow = (item: Opportunity, userId: string) => {
@@ -34,7 +37,8 @@ const toRow = (item: Opportunity, userId: string) => {
   return {
     id: item.id, user_id: userId, title: item.title.trim(),
     company: item.company.trim(), location: item.location || null,
-    source_type: 'manual', source_url: item.sourceUrl || null,
+    source_type: item.sourceType ?? 'manual', source_url: item.sourceUrl || null,
+    external_source: item.externalSource ?? null, external_id: item.externalId ?? null,
     description: item.description || null,
     employment_type: item.employmentType,
     work_arrangement: ['remote','hybrid','onsite'].includes(item.workArrangement) ? item.workArrangement : 'unknown',
@@ -51,7 +55,7 @@ const toRow = (item: Opportunity, userId: string) => {
 export async function loadCloudOpportunities(user: User): Promise<Opportunity[]> {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.from('opportunities')
-    .select('id,title,company,location,source_url,description,employment_type,work_arrangement,seniority,industry,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at')
+    .select('id,title,company,location,source_url,description,employment_type,work_arrangement,seniority,industry,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at,source_type,external_source,external_id')
     .eq('user_id', user.id).order('updated_at', { ascending: false });
   if (error) throw error;
   return (data ?? []).map(row => fromRow(row as OpportunityRow));
