@@ -190,7 +190,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
       </div>
       <details className="assessment-details"><summary>Why this scored {fit.total}/100 <ArrowUpRight size={12}/></summary>
         <div className="assessment-body">{fit.dimensions.map(d => <div className="assessment-line" key={d.key}><div><strong>{d.label} ({d.weight}%)</strong><small>{d.evidence.join(' · ')}</small>{d.caveat && <small className="caveat">{d.caveat}</small>}</div><b>{d.score}<small>/100</small></b></div>)}
-        {fit.flags.length > 0 && <div className="flag-list"><strong>Check before applying</strong>{fit.flags.map(flag => <span key={flag}>• {flag}</span>)}</div>}
+        {fit.flags.length > 0 && <div className="flag-list"><strong>Check before applying</strong>{fit.flags.map(flag => <span key={flag}>• {flag}</span>)}</div>}</div>
       </details>
     </article>)}</div> : <div className="discovery-empty"><strong>{vacancies.length ? 'No listings match these filters' : 'No imported vacancies yet'}</strong><p>{vacancies.length ? 'Try changing your search, status or minimum fit.' : 'Add an employer board above and select Refresh listings. Source data must be available from the employer’s public board API.'}</p></div>}
     <p className="discovery-footnote">Imported listings are public employer-board data, not job applications. Scores depend on the wording available and may miss important requirements. Always confirm the advert is current, the role can hire in South Africa, whether it is truly remote, and salary in comparable units before applying.</p>
