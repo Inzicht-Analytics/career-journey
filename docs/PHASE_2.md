@@ -19,6 +19,10 @@
 - Currency conversion is intentionally not guessed. Non-ZAR salary is flagged until a dated FX source is connected.
 - Fit scores are heuristic decision support, not an employment or hiring prediction.
 
+## Vacancy source research
+
+A provider strategy is documented in [VACANCY_DISCOVERY.md](./VACANCY_DISCOVERY.md). The first integrations should use employer-owned Greenhouse and Lever public feeds, with an employer-board registry. Ashby requires a jobsRead permission and listedOnly=true for public display. These are employer-board feeds, not a universal job-search index; broad discovery requires a licensed search provider or a curated board registry.
+
 ## Next integration work
 
 1. Provision dedicated Supabase project and configure Auth.
