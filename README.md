@@ -17,7 +17,7 @@ A private, personal job-search workspace for managing opportunities, evaluating 
 - React + TypeScript + Vite
 - Supabase for authentication, Postgres and private file storage
 - GitHub Actions for CI
-- Vercel is the planned hosting target
+- Vercel hosts the current Preview deployment; production remains on `main`
 
 ## Supabase project
 
@@ -36,7 +36,7 @@ See [Supabase setup](docs/SUPABASE_SETUP.md) for local configuration and authent
 3. Copy `.env.example` to `.env.local` and add the project's publishable key.
 4. Run `npm run dev`.
 
-The Supabase database schema and private document bucket are provisioned. The current feature branch now includes email magic-link authentication and RLS-backed opportunity loading, saving and deletion. Auth redirect URLs and SMTP still need project configuration, followed by a real sign-in and end-to-end persistence test.
+The Supabase database schema and private document bucket are provisioned. Magic-link email sign-in and opportunity create/edit/delete persistence have been verified by an authenticated user on the Preview app (18 November 2026). Keep production on `main` until CI, CodeRabbit review and discovery workflow testing are complete.
 
 ## Scripts
 
@@ -58,3 +58,17 @@ The Supabase database schema and private document bucket are provisioned. The cu
 ## Security
 
 Never commit secrets or real CV / application documents. Use only the publishable key in browser configuration; keep secret/service-role keys server-side only. All user-owned records are protected by database RLS.
+
+
+## Employer-board discovery and job matching (Preview)
+
+The **Discover jobs** section can manage employer-specific Greenhouse and Lever public boards, import up to 300 listings per board on a manual refresh, and rank the most recent 500 imported vacancies using the existing explainable fit model. Filters include text, review status and minimum fit.
+
+- Select **Add employer board** and enter the real employer's name, ATS provider and *board token/site slug* as shown by its official careers site.
+- Select **Refresh listings** to invoke the authenticated Supabase `sync-employer-jobs` Edge Function. The function uses the signed-in user's JWT with owner-scoped RLS; it does not crawl arbitrary websites.
+- Inspect source, last retrieval date, fit breakdown and screening caveats. **Save to opportunities** is always an explicit user action; no applications are sent.
+- An employer's board API may omit salary, industry, remote/hiring restrictions or full job text. Neutral/unverified scoring is not proof of eligibility. Links can go stale.
+- This is not a comprehensive job search: without configured, verified boards there will be no discovered vacancies. Refresh is user-triggered, not scheduled.
+- Do not merge changes to `main` before GitHub CI passes, CodeRabbit has reviewed the PR, review findings are addressed, and the feature has been tested in Preview.
+
+See [employer board setup](docs/ATS_BOARD_SETUP.md) and [vacancy discovery design](docs/VACANCY_DISCOVERY.md).
