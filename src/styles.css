@@ -27,3 +27,16 @@
 .capture-modal{width:min(100%,760px);max-height:90vh;overflow:auto}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 13px}.form-grid label{display:block;font-size:10px;color:#657468;margin:8px 0}.form-grid input,.form-grid textarea,.form-grid select{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #e1e5db;border-radius:6px;background:#fff;font-size:11px;color:#435347;outline-color:#9eae98}.form-grid textarea{resize:vertical;line-height:1.5}.form-grid .span-two{grid-column:1/-1}.form-error{font-size:11px;color:#a14d42;background:#f8ece9;padding:9px 11px;border-radius:6px}.modal-actions{gap:10px}.modal-actions .button-primary{margin-left:auto}
 @media(max-width:900px){.opportunity-card{grid-template-columns:minmax(0,1fr) 150px;gap:14px}.opp-score{padding-left:13px}}
 @media(max-width:650px){.list-toolbar{flex-direction:column}.list-toolbar select{max-width:none}.opportunity-card{grid-template-columns:1fr;padding:15px}.opp-score{border-left:0;border-top:1px solid #eff0e9;padding:12px 0 0;display:grid;grid-template-columns:auto 1fr;column-gap:10px}.opp-score>span{margin:0}.opp-score .fit-bar,.opp-score p,.opp-score select{grid-column:1/-1}.opp-score p{margin:6px 0}.opp-score select{max-width:100%}.form-grid{grid-template-columns:1fr}.form-grid .span-two{grid-column:auto}.capture-modal{padding:20px;max-height:92vh}.assessment-line{gap:8px}}
+
+
+.auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--paper,#f6f4ef)}
+.auth-card{width:min(100%,460px);padding:clamp(28px,6vw,48px);background:#fff;border:1px solid #e8e4dc;border-radius:20px;box-shadow:0 18px 60px #27251f12;display:grid;gap:18px}
+.auth-card h1{font-size:clamp(2rem,6vw,3rem);line-height:1.08;margin:0;color:#242820}
+.auth-card p{line-height:1.6;color:#676b61;margin:0}
+.auth-card label{display:grid;gap:8px;font-weight:600;color:#383d34}
+.auth-card input{width:100%;padding:13px 14px;border:1px solid #d9d8d0;border-radius:10px;font:inherit}
+.auth-card .button{justify-content:center}
+.auth-card .button:disabled{opacity:.65;cursor:wait}
+.sync-notice{margin:12px 28px;padding:12px 16px;background:#fff8e8;border:1px solid #ead9b5;border-radius:10px;color:#66512c;font-size:.9rem}
+.topbar-actions{display:flex;gap:10px;align-items:center}
+@media(max-width:640px){.topbar-actions{gap:6px}.topbar-actions .button{padding:9px 11px;font-size:.82rem}}
