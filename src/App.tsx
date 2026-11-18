@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, LayoutDashboard, Plus, Search, Target, X, ExternalLink, Trash2, SlidersHorizontal } from 'lucide-react';
 import { assessFit, scoreWeights } from './lib/scoring';
 import { loadOpportunities, saveOpportunities } from './lib/storage';
@@ -44,7 +45,7 @@ function App() {
   function update<K extends keyof OpportunityInput>(key: K, value: OpportunityInput[K]) {
     setForm(current => ({ ...current, [key]: value }));
   }
-  function saveForm(event: React.FormEvent<HTMLFormElement>) {
+  function saveForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.title.trim()) { setFormError('Please add the job title.'); return; }
     if (!form.description.trim()) { setFormError('Please paste the job description so the fit assessment has evidence to work with.'); return; }
