@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, LayoutDashboard, Plus, Search, Target, X, ExternalLink, Trash2, SlidersHorizontal } from 'lucide-react';
 import { assessFit, scoreWeights } from './lib/scoring';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
-import { loadCloudOpportunities, saveCloudOpportunities, deleteCloudOpportunity } from './lib/opportunities';
+import { loadCloudOpportunities, saveCloudOpportunity, deleteCloudOpportunity } from './lib/opportunities';
 import type { Session, User } from '@supabase/supabase-js';
 import { emptyOpportunity, statusLabels, type Opportunity, type OpportunityInput, type OpportunityStatus } from './types/opportunity';
 
@@ -74,16 +74,6 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
     return () => { active = false; };
   }, [user]);
 
-  useEffect(() => {
-    if (!dataReady || !items.length) return;
-    const timer = window.setTimeout(() => {
-      saveCloudOpportunities(items, user).then(() => setSyncError('')).catch(error => {
-        setSyncError(error instanceof Error ? error.message : 'Could not sync your changes.');
-      });
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [items, user, dataReady]);
-
   const activeItems = items.filter(item => item.status !== 'archived' && item.status !== 'rejected' && item.status !== 'withdrawn');
   const strongMatches = activeItems.filter(item => assessFit(item).total >= 80).length;
   const dueFollowUps = 0;
@@ -120,19 +110,28 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
     }
     const now = new Date().toISOString();
     if (editing) {
-      setItems(current => current.map(item => item.id === editing.id ? { ...form, id: editing.id, createdAt: editing.createdAt, updatedAt: now } : item));
+      const updated: Opportunity = { ...form, id: editing.id, createdAt: editing.createdAt, updatedAt: now };
+      setItems(current => current.map(item => item.id === editing.id ? updated : item));
+      saveCloudOpportunity(updated, user).then(() => setSyncError('')).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not sync your changes.'));
     } else {
       const item: Opportunity = { ...form, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
       setItems(current => [item, ...current]);
+      saveCloudOpportunity(item, user).then(() => setSyncError('')).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not sync your changes.'));
     }
     setShowCapture(false);
   }
   function updateStatus(id: string, status: OpportunityStatus) {
-    setItems(current => current.map(item => item.id === id ? { ...item, status, updatedAt: new Date().toISOString() } : item));
+    const existing = items.find(item => item.id === id);
+    if (!existing) return;
+    const updated = { ...existing, status, updatedAt: new Date().toISOString() };
+    setItems(current => current.map(item => item.id === id ? updated : item));
+    saveCloudOpportunity(updated, user).then(() => setSyncError('')).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not sync your changes.'));
   }
   function removeItem(id: string) {
     if (window.confirm('Delete this saved opportunity from your account?')) { setItems(current => current.filter(item => item.id !== id)); deleteCloudOpportunity(id).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not delete the opportunity.')); }
   }
+
+  if (!dataReady) return <div className="auth-screen"><div className="auth-card">Loading your saved opportunities…</div></div>;
 
   return (
     <div className="app-shell">
