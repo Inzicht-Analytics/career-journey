@@ -6,8 +6,9 @@ import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { loadCloudOpportunities, saveCloudOpportunity, deleteCloudOpportunity } from './lib/opportunities';
 import type { Session, User } from '@supabase/supabase-js';
 import { emptyOpportunity, statusLabels, type Opportunity, type OpportunityInput, type OpportunityStatus } from './types/opportunity';
+import DiscoveryDashboard from './components/DiscoveryDashboard';
 
-type Tab = 'overview' | 'opportunities' | 'profile';
+type Tab = 'overview' | 'opportunities' | 'discover' | 'profile';
 const focusRoles = ['Lead Technical Business Analyst', 'Senior Technical Business Analyst', 'Business Systems Analyst', 'Technical Product Analyst'];
 const statuses = Object.keys(statusLabels) as OpportunityStatus[];
 
@@ -141,6 +142,7 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
         <nav className="nav-list" aria-label="Main navigation">
           <button className={tab === 'overview' ? 'nav-item active' : 'nav-item'} onClick={() => setTab('overview')}><LayoutDashboard size={18} /> Overview</button>
           <button className={tab === 'opportunities' ? 'nav-item active' : 'nav-item'} onClick={() => setTab('opportunities')}><BriefcaseBusiness size={18} /> My opportunities <span className="nav-count">{items.length}</span></button>
+          <button className={tab === 'discover' ? 'nav-item active' : 'nav-item'} onClick={() => setTab('discover')}><Search size={18} /> Discover jobs</button>
           <button className={tab === 'profile' ? 'nav-item active' : 'nav-item'} onClick={() => setTab('profile')}><Target size={18} /> Career profile</button>
         </nav>
         <div className="sidebar-bottom"><div className="profile-mini"><div className="avatar">BK</div><div><strong>Career workspace</strong><small>Private account</small></div></div><p className="privacy-note">Your career plans, documents and applications belong in one private space.</p></div>
@@ -161,6 +163,7 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
           {items.length === 0 ? <div className="welcome-card"><div className="welcome-copy"><span className="welcome-kicker">A LITTLE MORE CLARITY</span><h3>Bring the right opportunities into focus.</h3><p>Save a role, compare it against your experience, and keep the details you need close at hand.</p><button className="button button-dark" onClick={openNew}>Capture your first role <ArrowUpRight size={16} /></button></div><div className="welcome-art" aria-hidden="true"><div className="art-ring ring-one" /><div className="art-ring ring-two" /><div className="art-leaf">✳</div><div className="art-note"><Target size={22} /><span>Intentional<br />career moves</span></div></div></div> : <div className="opportunity-list">{items.slice(0,4).map(item => <OpportunityCard key={item.id} item={item} onEdit={openEdit} onStatus={updateStatus} />)}</div>}
           <div className="section-heading"><div><div className="eyebrow">YOUR DIRECTION</div><h2>What you're looking for</h2></div><button className="text-button" onClick={() => setTab('profile')}>View career profile <ArrowUpRight size={15} /></button></div>
           <div className="role-tags">{focusRoles.map(role => <span key={role}>{role}</span>)}</div>
+          <div className="discovery-cta"><div><div className="eyebrow">JOB DISCOVERY</div><h2>Find relevant roles from employer career boards.</h2><p>Review ranked vacancies, check the scoring evidence, and shortlist roles you want to pursue.</p></div><button className="button button-primary" onClick={() => setTab('discover')}>Discover jobs <ArrowUpRight size={15}/></button></div>
         </section>}
 
         {tab === 'opportunities' && <section className="page">
@@ -168,6 +171,8 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
           <div className="list-toolbar"><div className="search-field"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search roles, companies or keywords" /></div><select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter opportunities"><option value="active">Active opportunities</option><option value="all">All opportunities</option>{statuses.map(status => <option value={status} key={status}>{statusLabels[status]}</option>)}</select></div>
           {visibleItems.length ? <div className="opportunity-list">{visibleItems.map(item => <OpportunityCard key={item.id} item={item} onEdit={openEdit} onStatus={updateStatus} onDelete={removeItem} />)}</div> : <div className="empty-state"><Search size={26}/><h2>{items.length ? 'No matching opportunities' : 'Your shortlist starts here'}</h2><p>{items.length ? 'Try another search or filter.' : 'Add a job advert manually. Paste its description and source URL to keep a record and receive an explainable fit assessment.'}</p>{items.length === 0 && <button className="button button-primary" onClick={openNew}><Plus size={17}/> Add opportunity</button>}</div>}
         </section>}
+
+        {tab === 'discover' && <DiscoveryDashboard user={user} onSaved={saved => setItems(current => current.some(item => item.id === saved.id) ? current : [saved, ...current])} />}
 
         {tab === 'profile' && <section className="page">
           <div className="eyebrow">YOUR PROFESSIONAL NORTH STAR</div><h1>Career <em>profile.</em></h1><p className="intro">The criteria used to assess how closely an opportunity aligns with your experience and goals.</p>
