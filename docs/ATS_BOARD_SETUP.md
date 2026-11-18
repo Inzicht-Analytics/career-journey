@@ -1,29 +1,38 @@
 # Configuring employer vacancy boards
 
-This first discovery connector supports public Greenhouse and Lever employer boards.
+Career Journey reads *public employer-specific* Greenhouse and Lever ATS feeds. It does not scrape arbitrary URLs or search all job websites.
 
-## Before adding a board
+## Add boards from the signed-in Preview app
 
-Confirm the employer's official careers page and locate the Greenhouse board token or Lever site slug from that page. Do not guess tokens. The value is stored privately in `employer_boards` under the authenticated user's account.
+1. Go to **Discover jobs** → **Add employer board**.
+2. Open the employer's *official* careers site and follow its job-board link.
+3. Select the matching provider. Enter the employer name and the exact board token or Lever site slug, **not** the entire careers URL. Never guess a token from a company name.
+4. Optionally record the market/region. Save.
+5. Select **Refresh listings**. The authenticated Edge Function imports jobs into your own Supabase records, preserving previous saved/dismissed review statuses.
+6. Inspect match explanations, original job posting and hiring eligibility. Save a suitable listing to **My opportunities** if you want to track it.
 
-## Greenhouse
+### Supported public ATS APIs
 
-The public board API uses:
-`https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true`
+- Greenhouse: `https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true`
+- Lever: `https://api.lever.co/v0/postings/{site}?mode=json`
 
-## Lever
+The board token/site slug is restricted to letters, numbers, hyphens and underscores. Unsupported or incorrectly configured boards report a sync error; they do not trigger fallback scraping.
 
-The public postings API uses:
-`https://api.lever.co/v0/postings/{site}?mode=json`
+## Deploy the Edge Function
 
-The sync function only queries boards the signed-in user has configured and enabled. It upserts results by provider + external job ID and records retrieval time. It does not scrape arbitrary user-supplied URLs.
+Use the dedicated Supabase project `duujovqubfxidurbtnrj`.
 
-## Deployment
+Deploy `supabase/functions/sync-employer-jobs/index.ts` as the `sync-employer-jobs` Edge Function with **JWT verification enabled**. It reads the standard Supabase project URL and anon key from the hosted function's environment. The frontend invokes it through the authenticated Supabase client and automatically sends the user's session JWT.
 
-Deploy `sync-employer-jobs` to the dedicated Career Journey Supabase project after applying migrations. The function expects the standard Supabase URL and anon key environment variables and a valid user JWT. Configure `APP_ORIGIN` to the deployed Career Journey origin before production use.
+The function queries **employer_boards** and writes to **imported_vacancies**, the existing hosted schema (not the obsolete `discovered_jobs` table from an earlier prototype). It enforces fixed provider hosts, disables redirects, caps provider response bytes, enforces timeouts, limits to 20 configured active boards and 300 jobs per board, and skips boards synced less than five minutes ago. Records are marked stale after 14 days without another successful retrieval.
 
-## Current scope
+All reads and writes use the signed-in user's RLS permissions. No service-role credentials are needed by the function or exposed to the browser.
 
-- This is employer-board aggregation, not a global search engine.
-- No employer board tokens are preloaded; the user must add official boards.
-- Search relevance ranking, South Africa work-authorisation verification and UI board management remain follow-up work.
+## Operational boundaries
+
+- Board refresh is manual. There is **no scheduled background job discovery** yet.
+- No preconfigured employer boards or sample vacancies are presented as real live listings.
+- Imported jobs are suggestions only, not submitted applications. Original adverts must be checked before applying.
+- Scores are indicative and limited by incomplete job descriptions. Hiring eligibility from South Africa, true remote conditions and salaries must be independently verified.
+- Only the latest 500 imported records appear in the first release; older rows remain in the database.
+- GitHub PR changes require CI and CodeRabbit review before merging.
