@@ -137,3 +137,7 @@
 .auth-card .auth-account-note{font-size:11px;color:#78847a;line-height:1.6}
 .auth-method-separator{display:flex;align-items:center;gap:12px;color:#839084;font-size:11px}
 .auth-method-separator:before,.auth-method-separator:after{content:"";height:1px;background:#e2e5dc;flex:1}
+
+/* Native modal dialog: showModal keeps the background inert and traps keyboard focus. */
+dialog.modal-backdrop { margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; border: 0; color: inherit; }
+dialog.modal-backdrop::backdrop { background: rgba(38, 53, 46, .4); }
