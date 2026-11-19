@@ -174,13 +174,13 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     </div>
     {showBoardForm && <form className="board-form" onSubmit={addBoard}>
       <p>Use the board token or site slug from an employer's <strong>official</strong> Greenhouse or Lever careers page. Do not paste an entire URL.</p>
-      <div className="board-form-grid">
+      <fieldset disabled={Boolean(busy)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}><div className="board-form-grid">
         <label>Employer name<input required maxLength={120} value={boardForm.employer_name} onChange={e => setBoardForm(v => ({ ...v, employer_name: e.target.value }))} placeholder="e.g. Employer name"/></label>
         <label>Provider<select value={boardForm.provider} onChange={e => setBoardForm(v => ({ ...v, provider: e.target.value as BoardInput['provider'] }))}><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select></label>
         <label>Board token / site slug<input required maxLength={100} autoComplete="off" value={boardForm.board_token} onChange={e => setBoardForm(v => ({ ...v, board_token: e.target.value }))} placeholder="From the official careers URL"/></label>
         {boardForm.provider === 'lever' && <label>Lever API instance<select value={boardForm.lever_instance} onChange={e => setBoardForm(v => ({ ...v, lever_instance: e.target.value as LeverInstance }))}><option value="global">Global (api.lever.co)</option><option value="eu">EU (api.eu.lever.co)</option></select></label>}
         <label>Region / hiring market (optional)<input maxLength={120} value={boardForm.region} onChange={e => setBoardForm(v => ({ ...v, region: e.target.value }))} placeholder="e.g. South Africa / global remote"/></label>
-      </div>
+      </div></fieldset>
       <div className="discovery-actions"><button type="submit" className="button button-primary" disabled={Boolean(busy)}>Save board</button></div>
     </form>}
     {boards.length ? <div className="board-list">{boards.map(board => <article className="board-item" key={board.id}>
