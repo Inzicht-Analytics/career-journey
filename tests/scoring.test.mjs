@@ -64,6 +64,30 @@ test('Explicit Senior Technical BA role retains expected seniority score', () =>
   assert.equal(role.dimensions.find(d => d.key === 'seniority').score, 90);
 });
 
+test('hybrid posting saying not fully remote is not rated as remote', () => {
+  const result = assessFit({
+    ...base,
+    workArrangement: 'hybrid',
+    description: 'This hybrid position is not fully remote.',
+  });
+  const market = result.dimensions.find(d => d.key === 'market');
+  assert.ok(market);
+  assert.ok(market.score < 60, 'Hybrid should not get the remote preference score');
+  assert.match(market.evidence[0], /Hybrid/);
+  assert.ok(result.flags.some(flag => /Hybrid arrangement/.test(flag)));
+});
+
+test('remote posting remains remote when arrangement explicitly confirms it', () => {
+  const result = assessFit({
+    ...base,
+    workArrangement: 'remote',
+    description: 'Distributed team with API and SQL requirements.',
+  });
+  const market = result.dimensions.find(d => d.key === 'market');
+  assert.ok(market.score >= 95);
+  assert.match(market.evidence[0], /Remote/);
+});
+
 test('Salary and remote-market scoring weights remain unchanged', () => {
   const scored = assessFit(base);
   assert.equal(scored.dimensions.reduce((sum, d) => sum + d.weight, 0), 100);
