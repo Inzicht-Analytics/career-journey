@@ -14,7 +14,7 @@ Start with public, employer-hosted ATS feeds rather than scraping job aggregator
 
 ### Lever Postings API
 - Employer-specific site slug is required.
-- Global and EU posting API hosts are supported.
+- Global and EU posting API hosts are supported. Select and store the employer's Lever instance (`global` or `eu`) explicitly when configuring its board.
 - JSON is available using `Accept: application/json` or `mode=json`.
 - The public postings API is not a cross-company full-text search service and documents cross-origin limitations; call it from a server-side Edge Function.
 - Source: [Lever Postings API documentation](https://github.com/Lever/postings-api).
@@ -48,6 +48,7 @@ Start with public, employer-hosted ATS feeds rather than scraping job aggregator
 Keep this as user-maintained configuration, not guessed slugs:
 - Employer name
 - ATS provider
+- Lever instance (Global / EU when applicable)
 - Employer board/site token
 - Region / hiring markets
 - Last successful sync
