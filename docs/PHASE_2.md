@@ -3,7 +3,7 @@
 ## Delivered in this phase
 
 - Typed opportunity model and application-status vocabulary.
-- Browser-local persistence for a working single-device prototype.
+- Authenticated, account-scoped Supabase persistence for captured opportunities.
 - Manual job capture form with advert URL, company, role, location, work arrangement, employment type, seniority, industry, salary basis and description.
 - Opportunity list with text search and status filtering.
 - Deterministic, explainable weighted fit assessment.
@@ -13,9 +13,9 @@
 
 ## Deliberate limitations
 
-- Opportunities are currently stored in this browser's local storage. They are not yet synced, backed up or available on another device.
+- Opportunities are stored in Supabase and retrieved for the authenticated account, including across supported devices. An opportunity is considered saved only after the database confirms the write. See [Supabase setup](./SUPABASE_SETUP.md).
 - The URL is stored as provenance; this client does not scrape arbitrary websites. Job-board pages often block browser scraping and untrusted URLs require server-side validation.
-- No live job-search provider is configured. Search connectors must be selected and implemented server-side before results can be labelled live.
+- Greenhouse and Lever public employer-board discovery is available in Preview, using verified employer-specific board tokens. This is not global job search. See [ATS setup](./ATS_BOARD_SETUP.md).
 - Currency conversion is intentionally not guessed. Non-ZAR salary is flagged until a dated FX source is connected.
 - Fit scores are heuristic decision support, not an employment or hiring prediction.
 
@@ -25,8 +25,7 @@ A provider strategy is documented in [VACANCY_DISCOVERY.md](./VACANCY_DISCOVERY.
 
 ## Next integration work
 
-1. Provision dedicated Supabase project and configure Auth.
-2. Apply migrations and implement authenticated CRUD / RLS-backed sync.
-3. Add server-side job-board source adapters (e.g. supported public ATS feeds) and a user-reviewed import queue.
-4. Add a dated FX provider and salary normalisation.
-5. Add reminders, private document storage, interview notes and calendar/email integrations with explicit consent.
+1. Supabase and authenticated CRUD are implemented; continue testing account scoping and failure recovery.
+2. Greenhouse/Lever employer-board import and review queue are implemented in Preview; continue provider and hiring-eligibility verification.
+3. Add a dated FX provider and salary normalisation.
+4. Add reminders, private document workflows, interview notes and calendar/email integrations with explicit consent.
