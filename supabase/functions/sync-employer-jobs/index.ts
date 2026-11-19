@@ -21,6 +21,7 @@ type Job = {
   title: string;
   employer_name: string;
   location: string | null;
+  workplace_type: 'remote' | 'hybrid' | 'onsite' | null;
   canonical_url: string;
   description: string | null;
   published_at: string | null;
@@ -31,6 +32,8 @@ const MAX_BOARDS = 20;
 const MAX_JOBS_PER_BOARD = 300;
 const MAX_RESPONSE_BYTES = 5_000_000;
 const FIVE_MINUTES = 5 * 60 * 1000;
+const MAX_PARALLEL_BOARDS = 4;
+const REFRESH_BUDGET_MS = 105_000;
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: cors });
@@ -128,6 +131,7 @@ async function fetchBoard(board: Board): Promise<Job[]> {
         external_id: String(item.id ?? ''), title: cleanText(item.title, 350),
         employer_name: board.employer_name,
         location: cleanText(toRecord(item.location).name, 350) || null,
+        workplace_type: null,
         canonical_url: safeUrl(item.absolute_url),
         description: cleanText(item.content) || null,
         published_at: null,
@@ -135,11 +139,16 @@ async function fetchBoard(board: Board): Promise<Job[]> {
       };
     }
     const lists = Array.isArray(item.lists) ? item.lists.map(toRecord) : [];
+    const workplace = typeof item.workplaceType === 'string' ? item.workplaceType.toLowerCase() : '';
+    const workplaceType = workplace === 'remote' ? 'remote'
+      : workplace === 'hybrid' ? 'hybrid'
+      : workplace === 'on-site' || workplace === 'onsite' ? 'onsite' : null;
     const description = [item.descriptionPlain ?? item.description, ...lists.map(list => list.content), item.additionalPlain ?? item.additional];
     return {
       external_id: String(item.id ?? ''), title: cleanText(item.text, 350),
       employer_name: board.employer_name,
       location: cleanText(toRecord(item.categories).location, 350) || null,
+      workplace_type: workplaceType,
       canonical_url: safeUrl(item.hostedUrl),
       description: cleanText(description.filter(part => typeof part === 'string').join(' ')) || null,
       published_at: safeDate(item.createdAt),
@@ -168,46 +177,64 @@ Deno.serve(async (request: Request) => {
     .eq('user_id', user.id).eq('enabled', true).limit(MAX_BOARDS);
   if (boardsError) return json({ error: 'Could not load employer boards' }, 500);
 
+  const boards = (data ?? []) as Board[];
+  // Run a bounded number of fixed-host requests concurrently. Sequentially fetching
+  // 20 boards can exceed Supabase's response deadline even when all requests succeed.
   const outcomes: Array<{ employer: string; count: number; skipped?: boolean; error?: string }> = [];
   let total = 0;
+  let next = 0;
+  const startedAt = Date.now();
 
-  for (const board of (data ?? []) as Board[]) {
-    if (board.last_synced_at && Date.now() - Date.parse(board.last_synced_at) < FIVE_MINUTES) {
-      outcomes.push({ employer: board.employer_name, count: 0, skipped: true });
-      continue;
-    }
-    try {
-      const jobs = await fetchBoard(board);
-      const now = new Date();
-      if (jobs.length) {
-        const rows = jobs.map(job => ({
-          ...job,
-          user_id: user.id,
-          employer_board_id: board.id,
-          provider: board.provider,
-          retrieved_at: now.toISOString(),
-          stale_at: new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-        }));
-        // No review_status in the upsert: keep the user's saved/dismissed choices.
-        const { error } = await database.from('imported_vacancies').upsert(rows, {
-          onConflict: 'user_id,provider,external_id',
-        });
-        if (error) throw error;
+  async function worker(): Promise<void> {
+    while (next < boards.length) {
+      const index = next++;
+      const board = boards[index];
+      if (Date.now() - startedAt > REFRESH_BUDGET_MS - 15_000) {
+        outcomes[index] = { employer: board.employer_name, count: 0, skipped: true,
+          error: 'Refresh time budget reached; retry this board later' };
+        continue;
       }
-      const { error: boardUpdateError } = await database.from('employer_boards')
-        .update({ last_synced_at: now.toISOString(), last_sync_status: 'ok' })
-        .eq('id', board.id).eq('user_id', user.id);
-      if (boardUpdateError) throw boardUpdateError;
-      total += jobs.length;
-      outcomes.push({ employer: board.employer_name, count: jobs.length });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Provider request failed';
-      await database.from('employer_boards')
-        .update({ last_sync_status: 'error: ' + message.slice(0, 180) })
-        .eq('id', board.id).eq('user_id', user.id);
-      outcomes.push({ employer: board.employer_name, count: 0, error: message });
+      if (board.last_synced_at && Date.now() - Date.parse(board.last_synced_at) < FIVE_MINUTES) {
+        outcomes[index] = { employer: board.employer_name, count: 0, skipped: true };
+        continue;
+      }
+      try {
+        const jobs = await fetchBoard(board);
+        const now = new Date();
+        if (jobs.length) {
+          const rows = jobs.map(job => ({
+            ...job,
+            user_id: user.id,
+            employer_board_id: board.id,
+            provider: board.provider,
+            retrieved_at: now.toISOString(),
+            stale_at: new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+          }));
+          // No review_status in the upsert: preserve saved/dismissed choices.
+          const { error } = await database.from('imported_vacancies').upsert(rows, {
+            onConflict: 'user_id,provider,external_id',
+          });
+          if (error) throw error;
+        }
+        const { error: boardUpdateError } = await database.from('employer_boards')
+          .update({ last_synced_at: now.toISOString(), last_sync_status: 'ok' })
+          .eq('id', board.id).eq('user_id', user.id);
+        if (boardUpdateError) throw boardUpdateError;
+        total += jobs.length;
+        outcomes[index] = { employer: board.employer_name, count: jobs.length };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Provider request failed';
+        await database.from('employer_boards')
+          .update({ last_sync_status: 'error: ' + message.slice(0, 180) })
+          .eq('id', board.id).eq('user_id', user.id);
+        outcomes[index] = { employer: board.employer_name, count: 0, error: message };
+      }
     }
   }
+
+  await Promise.all(
+    Array.from({ length: Math.min(MAX_PARALLEL_BOARDS, boards.length) }, () => worker()),
+  );
 
   return json({
     total,
