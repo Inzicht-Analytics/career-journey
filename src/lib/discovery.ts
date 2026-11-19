@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { assessFit } from './scoring';
 import { loadCloudOpportunity, saveCloudOpportunity } from './opportunities';
 import { emptyOpportunity, type Opportunity } from '../types/opportunity';
+import { deriveWorkArrangement } from './workArrangement';
 
 export type AtsProvider = 'greenhouse' | 'lever';
 export type LeverInstance = 'global' | 'eu';
@@ -110,13 +111,6 @@ export async function setVacancyReviewStatus(userId: string, id: string, status:
   const { error } = await client().from('imported_vacancies').update({ review_status: status })
     .eq('id', id).eq('user_id', userId);
   if (error) throw error;
-}
-
-function deriveWorkArrangement(text: string): string {
-  if (/\b(not remote|no remote|does not offer remote work|remote work (?:is not|isn't) (?:allowed|available|offered|permitted)|not (?:a |an )?remote (?:role|position)|on.?site only|office.?based only)\b/i.test(text)) return 'onsite';
-  if (/\bhybrid\b/i.test(text)) return 'hybrid';
-  if (/\b(remote|work from anywhere|distributed team)\b/i.test(text)) return 'remote';
-  return 'unknown';
 }
 
 function deriveEmploymentType(text: string): Opportunity['employmentType'] {
