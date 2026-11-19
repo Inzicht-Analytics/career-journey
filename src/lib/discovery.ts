@@ -176,7 +176,21 @@ export async function saveImportedVacancy(user: User, vacancy: ImportedVacancy):
       updatedAt: new Date().toISOString(),
       notes: 'Imported from ' + vacancy.provider + '. Verify the original advert, hiring eligibility and salary before applying.',
     };
-    await saveCloudOpportunity(saved, user);
+    try {
+      await saveCloudOpportunity(saved, user);
+    } catch (error) {
+      // Another tab may have saved the same ATS posting after our initial lookup.
+      // Its unique provider/external ID constraint rejects an upsert on our new UUID.
+      if (!error || typeof error !== 'object' || !('code' in error) || error.code !== '23505') throw error;
+      const { data: winner, error: winnerError } = await client().from('opportunities')
+        .select('id').eq('user_id', user.id)
+        .eq('external_source', vacancy.provider).eq('external_id', vacancy.external_id)
+        .maybeSingle();
+      if (winnerError || !winner) throw error;
+      const persisted = await loadCloudOpportunity(user.id, winner.id);
+      if (!persisted) throw error;
+      saved = persisted;
+    }
   } else {
     // A previous attempt may have saved this record before review_status failed.
     // Re-fetch the account-owned persisted record so retrying restores workspace state.
