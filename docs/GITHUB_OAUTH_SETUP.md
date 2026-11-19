@@ -13,7 +13,7 @@ GitHub sign-in is an additional sign-in option. Email magic-link sign-in remains
 5. Leave **Enable Device Flow** off. Register the app. Copy the Client ID and generate a Client Secret.
 6. Enter both GitHub OAuth values **directly in the Supabase dashboard** under the GitHub provider and enable/save it. Never send the Client Secret in chat, commit it to GitHub, or add it to `VITE_` variables on Vercel.
 7. In [Supabase → Authentication → URL Configuration](https://supabase.com/dashboard/project/duujovqubfxidurbtnrj/auth/url-configuration), keep the existing Preview branch domain in the allowed **Redirect URLs**. The app calls `signInWithOAuth({ provider: 'github', options: { redirectTo: window.location.origin } })`.
-8. Open the updated **Preview** deployment in a normal browser tab, select **Continue with GitHub** and authorize on GitHub. You should return to the same Preview URL and see **Sign out**, the responsive navigation, and **Discover jobs**.
+8. Open the **stable, allowlisted Preview branch alias from step 3**, not a deployment-specific Vercel URL, in a normal browser tab. Select **Continue with GitHub** and authorize on GitHub. You should return to the same Preview URL and see **Sign out**, the responsive navigation, and **Discover jobs**. If using a deployment-specific URL instead, that *exact* origin must first be allowlisted in Supabase Redirect URLs.
 
 ## Existing account and data
 
@@ -25,6 +25,6 @@ Do not request elevated GitHub `repo` scopes for sign-in. This feature does not 
 
 ## Release gate
 
-Do not merge this PR to `main` until CI is passing, CodeRabbit has reviewed all changed code, actionable findings are resolved, and the Preview OAuth sign-in + persistence and job discovery flows are tested. Authentication secrets must stay in Supabase's provider settings.
+Do not merge this PR to `main` until CI passes, CodeRabbit has reviewed all changed code, actionable findings are resolved, the updated `sync-employer-jobs` Edge Function is deployed and its import behaviour verified, and the allowlisted Preview OAuth sign-in, persistence and job discovery flows are tested. Obtain explicit owner approval before merge. Authentication secrets must stay in Supabase's provider settings.
 
 Sources: [Supabase GitHub OAuth setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-github), [Supabase OAuth JS reference](https://supabase.com/docs/reference/javascript/auth-signinwithoauth), [Supabase identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking).
