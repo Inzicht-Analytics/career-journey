@@ -56,11 +56,23 @@ const toRow = (item: Opportunity, userId: string) => {
 
 export async function loadCloudOpportunities(userId: string): Promise<Opportunity[]> {
   if (!supabase) throw new Error('Supabase is not configured.');
-  const { data, error } = await supabase.from('opportunities')
-    .select(opportunityColumns)
-    .eq('user_id', userId).order('updated_at', { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map(row => fromRow(row as OpportunityRow));
+  // Supabase defaults to at most 1,000 rows per response. Page with a stable
+  // secondary sort so older opportunities remain searchable and editable.
+  const pageSize = 500;
+  const result: Opportunity[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from('opportunities')
+      .select(opportunityColumns)
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const page = data ?? [];
+    result.push(...page.map(row => fromRow(row as OpportunityRow)));
+    if (page.length < pageSize) break;
+  }
+  return result;
 }
 
 /** Retrieve one account-owned opportunity without relying on list paging limits. */
