@@ -59,7 +59,7 @@ export function assessFit(job: Opportunity): FitAssessment {
   // description must not downgrade a genuine technical / systems BA role.
   const salesforceSpecialistTitle = /\bsalesforce\b/i.test(job.title)
     && /\b(?:business analyst|ba|functional consultant|functional analyst|administrator|consultant)\b/i.test(job.title)
-    && !/\b(?:technical business analyst|technical ba|business systems analyst|systems integration analyst)\b/i.test(job.title);
+    && !/\b(?:technical business analyst|technical ba|business systems analyst|systems integration analyst|business analyst\s*\(?technical\)?|business analyst\s*[-–—:]\s*technical)\b/i.test(job.title);
   const dimensions: ScoreDimension[] = [];
 
   const roleScore = ratioScore(roleHits.length, 5, 30);
