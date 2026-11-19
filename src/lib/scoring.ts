@@ -28,7 +28,6 @@ export interface FitAssessment {
 const roleTerms = ['business analyst', 'technical analyst', 'business systems', 'systems analyst', 'technical product', 'requirements', 'functional specification', 'process analysis', 'stakeholder'];
 const technicalTerms = ['api', 'rest', 'json', 'xml', 'sql', 'postgres', 'integration', 'postman', 'jira', 'agile', 'gherkin', 'uat', 'testing', 'technical specification', 'data mapping', 'crm'];
 const industryTerms = ['fintech', 'wealth', 'financial services', 'banking', 'payments', 'saas', 'crm', 'investment', 'insurance'];
-const seniorityTerms = ['senior', 'lead', 'principal', 'manager', 'head of'];
 const southAfricaTerms = ['south africa', 'south african', 'za-based', 'africa', 'worldwide', 'global', 'anywhere', 'emea', 'europe', 'united kingdom', 'uk'];
 
 function matches(text: string, terms: string[]) {
@@ -53,7 +52,6 @@ export function assessFit(job: Opportunity): FitAssessment {
   const roleHits = matches(text, roleTerms);
   const techHits = matches(text, technicalTerms);
   const industryHits = matches(text, industryTerms);
-  const seniorityHits = matches(text, seniorityTerms);
   // A Salesforce-specialist BA title is not interchangeable with a general Technical BA.
   // Judge role specialism using the title only: a passing Salesforce mention in the
   // description must not downgrade a genuine technical / systems BA role.
