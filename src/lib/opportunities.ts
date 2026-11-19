@@ -14,6 +14,8 @@ type OpportunityRow = {
   source_type: string | null; external_source: string | null; external_id: string | null;
 };
 
+const opportunityColumns = 'id,title,company,location,source_url,description,employment_type,work_arrangement,seniority,industry,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at,source_type,external_source,external_id';
+
 const fromRow = (row: OpportunityRow): Opportunity => ({
   id: row.id, title: row.title, company: row.company ?? '',
   sourceUrl: row.source_url ?? '', location: row.location ?? '',
@@ -55,10 +57,40 @@ const toRow = (item: Opportunity, userId: string) => {
 export async function loadCloudOpportunities(userId: string): Promise<Opportunity[]> {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.from('opportunities')
-    .select('id,title,company,location,source_url,description,employment_type,work_arrangement,seniority,industry,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at,source_type,external_source,external_id')
+    .select(opportunityColumns)
     .eq('user_id', userId).order('updated_at', { ascending: false });
   if (error) throw error;
   return (data ?? []).map(row => fromRow(row as OpportunityRow));
+}
+
+/** Retrieve one account-owned opportunity without relying on list paging limits. */
+export async function loadCloudOpportunity(userId: string, id: string): Promise<Opportunity | null> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.from('opportunities')
+    .select(opportunityColumns)
+    .eq('user_id', userId)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? fromRow(data as OpportunityRow) : null;
+}
+
+/** Update only the application status to avoid overwriting simultaneous edits. */
+export async function updateCloudOpportunityStatus(
+  id: string, status: OpportunityStatus, userId: string, updatedAt: string,
+): Promise<void> {
+  if (!supabase) throw new Error('Supabase is not configured.');
+  const { data, error } = await supabase.from('opportunities')
+    .update({
+      status: status === 'preparing' ? 'ready_to_apply' : status,
+      updated_at: updatedAt,
+    })
+    .eq('user_id', userId)
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Opportunity was not found in your account.');
 }
 
 export async function saveCloudOpportunity(item: Opportunity, user: User): Promise<void> {
