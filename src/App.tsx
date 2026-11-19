@@ -100,7 +100,10 @@ function App() {
     </div>
   );
 
-  return <CareerWorkspace key={session.user.id} user={session.user} onSignOut={async () => { await supabase?.auth.signOut(); }} />;
+  return <CareerWorkspace key={session.user.id} user={session.user} onSignOut={async () => {
+    const { error } = await supabase!.auth.signOut();
+    if (error) throw error;
+  }} />;
 }
 
 function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
@@ -136,6 +139,15 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
     if (formSaving) return;
     captureDialog.current?.close();
     setShowCapture(false);
+  }
+
+  async function handleSignOut() {
+    setSyncError('');
+    try {
+      await onSignOut();
+    } catch (error) {
+      setSyncError('Sign-out failed: ' + (error instanceof Error ? error.message : 'Please try again.'));
+    }
   }
 
   useEffect(() => {
@@ -306,7 +318,7 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
       </aside>
 
       <main className="main-area">
-        <header className="topbar"><div className="breadcrumb">MY CAREER JOURNEY <span>/</span> {tab.toUpperCase()}</div><div className="topbar-actions"><button className="button button-primary" onClick={openNew}><Plus size={17} /> Add opportunity</button><button className="button button-quiet" onClick={() => void onSignOut()}>Sign out</button></div></header>{syncError && <div className="sync-notice" role="alert">Sync issue: {syncError}</div>}{!dataReady && <div className="sync-notice">Loading your saved opportunities…</div>}
+        <header className="topbar"><div className="breadcrumb">MY CAREER JOURNEY <span>/</span> {tab.toUpperCase()}</div><div className="topbar-actions"><button className="button button-primary" onClick={openNew}><Plus size={17} /> Add opportunity</button><button className="button button-quiet" onClick={() => void handleSignOut()}>Sign out</button></div></header>{syncError && <div className="sync-notice" role="alert">Sync issue: {syncError}</div>}{!dataReady && <div className="sync-notice">Loading your saved opportunities…</div>}
 
         {tab === 'overview' && <section className="page">
           <div className="eyebrow">YOUR NEXT CHAPTER</div><h1>A thoughtful next step<br />starts <em>here.</em></h1>
