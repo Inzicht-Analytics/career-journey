@@ -20,7 +20,7 @@ const fromRow = (row: OpportunityRow): Opportunity => ({
   id: row.id, title: row.title, company: row.company ?? '',
   sourceUrl: row.source_url ?? '', location: row.location ?? '',
   workArrangement: row.work_arrangement ?? 'unknown',
-  employmentType: ['permanent','contract','either'].includes(row.employment_type ?? '')
+  employmentType: ['permanent','contract','temporary','either'].includes(row.employment_type ?? '')
     ? row.employment_type as Opportunity['employmentType'] : 'unknown',
   seniority: row.seniority ?? 'unknown', industry: row.industry ?? '', description: row.description ?? '',
   salaryMin: row.salary_min == null ? null : Number(row.salary_min),
