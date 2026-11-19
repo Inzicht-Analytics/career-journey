@@ -137,7 +137,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     <div className="discovery-stats">
       <div className="stat-card"><span className="stat-label">New listings</span><strong>{newCount}</strong><small>Awaiting your review</small></div>
       <div className="stat-card"><span className="stat-label">Monitored boards</span><strong>{enabledBoards}</strong><small>Greenhouse and Lever</small></div>
-      <div className="stat-card"><span className="stat-label">Total imported</span><strong>{vacancies.length}</strong><small>Most recent 500 displayed</small></div>
+      <div className="stat-card"><span className="stat-label">Listings displayed</span><strong>{vacancies.length}</strong><small>Most recent 500 imported listings</small></div>
     </div>
 
     {error && <p className="form-error" role="alert">{error}</p>}
