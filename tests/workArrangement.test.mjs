@@ -18,3 +18,9 @@ test('genuinely remote and hybrid roles stay classified correctly', () => {
   assert.equal(deriveWorkArrangement('Work from anywhere with our distributed team.'), 'remote');
   assert.equal(deriveWorkArrangement('Hybrid. Not fully remote, on-site onboarding required.'), 'hybrid');
 });
+
+test('negated hybrid and incidental distributed-team references do not imply hybrid or remote work', () => {
+  assert.equal(deriveWorkArrangement('This is not a hybrid role. This position offers fully remote working in South Africa.'), 'remote');
+  assert.equal(deriveWorkArrangement('You will collaborate with a distributed team across Europe.'), 'unknown');
+  assert.equal(deriveWorkArrangement('This is not a hybrid role.'), 'unknown');
+});
