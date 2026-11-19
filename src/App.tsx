@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, LayoutDashboard, Plus, Search, Target, X, ExternalLink, Trash2, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, LayoutDashboard, Plus, Search, Target, X, ExternalLink, Trash2, SlidersHorizontal, Github } from 'lucide-react';
 import { assessFit, scoreWeights } from './lib/scoring';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { loadCloudOpportunities, saveCloudOpportunity, deleteCloudOpportunity } from './lib/opportunities';
@@ -19,6 +19,7 @@ function App() {
   const [authMessage, setAuthMessage] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+  const [githubBusy, setGithubBusy] = useState(false);
 
   useEffect(() => {
     if (!supabase) { setAuthReady(true); return; }
@@ -46,9 +47,58 @@ function App() {
     setAuthBusy(false);
   }
 
+  async function signInWithGitHub() {
+    if (!supabase) return;
+    setGithubBusy(true);
+    setAuthError('');
+    setAuthMessage('');
+    try {
+      // Supabase handles the GitHub authorization and session callback.
+      // No GitHub access token or OAuth client secret is stored in this app.
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'github',
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) {
+        setAuthError(error.message);
+        setGithubBusy(false);
+      }
+      // On success, the browser redirects to GitHub.
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Could not start GitHub sign-in.');
+      setGithubBusy(false);
+    }
+  }
+
   if (!authReady) return <div className="auth-screen"><div className="auth-card">Loading your private workspace…</div></div>;
   if (!isSupabaseConfigured || !supabase) return <div className="auth-screen"><div className="auth-card"><div className="eyebrow">MY CAREER JOURNEY</div><h1>Private career workspace</h1><p>Connect the dedicated Career Journey Supabase project by setting VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.</p></div></div>;
-  if (!session) return <div className="auth-screen"><form className="auth-card" onSubmit={requestMagicLink}><div className="eyebrow">MY CAREER JOURNEY</div><h1>Your next chapter<br/><em>starts here.</em></h1><p>Sign in with a secure email link. Your opportunities are private to your account.</p><label>Email address<input type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com"/></label>{authError && <p className="form-error" role="alert">{authError}</p>}{authMessage && <p role="status">{authMessage}</p>}<button className="button button-primary" disabled={authBusy}>{authBusy ? 'Sending…' : 'Email me a sign-in link'}</button></form></div>;
+  if (!session) return (
+    <div className="auth-screen">
+      <form className="auth-card" onSubmit={requestMagicLink}>
+        <div className="eyebrow">MY CAREER JOURNEY</div>
+        <h1>Your next chapter<br/><em>starts here.</em></h1>
+        <p>Choose how to access your private career workspace.</p>
+        <button
+          type="button"
+          className="button auth-github"
+          onClick={() => void signInWithGitHub()}
+          disabled={githubBusy || authBusy}
+        >
+          <Github size={18} aria-hidden="true" /> {githubBusy ? 'Connecting to GitHub…' : 'Continue with GitHub'}
+        </button>
+        <p className="auth-account-note">If your GitHub email differs from your existing Career Journey sign-in email, Supabase may create a separate account. Your saved opportunities will stay with your original account.</p>
+        <div className="auth-method-separator"><span>or sign in with email</span></div>
+        <label>Email address
+          <input type="email" required value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="you@example.com" />
+        </label>
+        {authError && <p className="form-error" role="alert">{authError}</p>}
+        {authMessage && <p role="status">{authMessage}</p>}
+        <button className="button button-primary" disabled={authBusy || githubBusy}>
+          {authBusy ? 'Sending…' : 'Email me a sign-in link'}
+        </button>
+      </form>
+    </div>
+  );
 
   return <CareerWorkspace user={session.user} onSignOut={async () => { await supabase?.auth.signOut(); }} />;
 }
