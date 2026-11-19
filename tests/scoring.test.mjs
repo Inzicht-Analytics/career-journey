@@ -36,6 +36,11 @@ test('Technical BA with Salesforce integration work is not treated as Salesforce
   assert.ok(!technical.flags.some(flag => flag.includes('Salesforce-specialist')));
 });
 
+test('reordered Business Analyst (Technical) title remains Technical BA', () => {
+  const technical = assessFit({ ...base, title: 'Senior Business Analyst (Technical) — Salesforce integrations' });
+  assert.ok(!technical.flags.some(flag => flag.includes('Salesforce-specialist')));
+});
+
 test('Salesforce mentioned in description alone does not imply a specialist BA role', () => {
   const technical = assessFit({ ...base, description: base.description + ' Salesforce CRM is one system among many.' });
   assert.ok(!technical.flags.some(flag => flag.includes('Salesforce-specialist')));
