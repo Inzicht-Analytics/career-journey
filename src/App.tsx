@@ -118,6 +118,23 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
   const mutationVersion = useRef(0);
   const pendingStatusSaves = useRef(new Map<string, Promise<void>>());
   const deletingIds = useRef(new Set<string>());
+  const [deletingUiIds, setDeletingUiIds] = useState<Set<string>>(new Set());
+  const [statusBusyIds, setStatusBusyIds] = useState<Set<string>>(new Set());
+  const pendingFormWrites = useRef(new Map<string, Promise<void>>());
+  const draftId = useRef<string | null>(null);
+  const captureDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = captureDialog.current;
+    if (showCapture && dialog && !dialog.open) dialog.showModal();
+    return () => { if (dialog?.open) dialog.close(); };
+  }, [showCapture]);
+
+  function closeCapture() {
+    if (formSaving) return;
+    captureDialog.current?.close();
+    setShowCapture(false);
+  }
 
   useEffect(() => {
     let active = true;
@@ -150,9 +167,12 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
   }).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)), [items, search, filter]);
 
   function openNew() {
+    draftId.current = crypto.randomUUID();
     setEditing(null); setForm(emptyOpportunity); setFormError(''); setShowCapture(true);
   }
   function openEdit(item: Opportunity) {
+    if (deletingIds.current.has(item.id) || pendingStatusSaves.current.has(item.id)) return;
+    draftId.current = null;
     setEditing(item);
     const { id, createdAt, updatedAt, ...input } = item;
     setForm(input);
@@ -165,6 +185,9 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
   async function saveForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (formSaving) return;
+    if (editing && deletingIds.current.has(editing.id)) {
+      setFormError('This opportunity is being deleted. Please close this form.'); return;
+    }
     if (!form.title.trim()) { setFormError('Please add the job title.'); return; }
     if (!form.description.trim()) { setFormError('Please paste the job description so the fit assessment has evidence to work with.'); return; }
     if (form.sourceUrl.trim()) {
@@ -179,45 +202,53 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
     const now = new Date().toISOString();
     const saved: Opportunity = {
       ...form,
-      id: editing?.id ?? crypto.randomUUID(),
+      id: editing?.id ?? (draftId.current ?? (draftId.current = crypto.randomUUID())),
       createdAt: editing?.createdAt ?? now,
       updatedAt: now,
     };
+    const pending = saveCloudOpportunity(saved, user);
+    if (editing) pendingFormWrites.current.set(editing.id, pending);
     try {
-      await saveCloudOpportunity(saved, user);
+      await pending;
       mutationVersion.current += 1;
       setItems(current => editing
         ? current.map(item => item.id === editing.id ? saved : item)
         : [saved, ...current]);
       setSyncError('');
-      setShowCapture(false);
+      closeCapture();
       setEditing(null);
+      draftId.current = null;
     } catch (error) {
       // Keep the entered text and modal open so a failed write can be retried.
       const message = error instanceof Error ? error.message : 'Could not save the opportunity.';
       setFormError(message);
       setSyncError(message);
     } finally {
+      if (editing && pendingFormWrites.current.get(editing.id) === pending) pendingFormWrites.current.delete(editing.id);
       setFormSaving(false);
     }
   }
 
   function updateStatus(id: string, status: OpportunityStatus) {
-    if (deletingIds.current.has(id)) return;
+    if (deletingIds.current.has(id) || pendingStatusSaves.current.has(id)) return;
     const existing = items.find(item => item.id === id);
-    if (!existing) return;
-    const updated = { ...existing, status, updatedAt: new Date().toISOString() };
-    mutationVersion.current += 1;
-    setItems(current => current.map(item => item.id === id ? updated : item));
+    if (!existing || existing.status === status) return;
 
-    // Serialize rapid updates, and allow deletion to await the final status write.
-    const previous = pendingStatusSaves.current.get(id) ?? Promise.resolve();
-    const write = previous.catch(() => {}).then(() => updateCloudOpportunityStatus(id, status, user.id, updated.updatedAt));
+    const updatedAt = new Date().toISOString();
+    // A status change is committed before changing the UI. On failure the
+    // previous confirmed value remains selected, so the user can retry.
+    const write = updateCloudOpportunityStatus(id, status, user.id, updatedAt);
     pendingStatusSaves.current.set(id, write);
-    void write.then(() => setSyncError('')).catch(error => {
-      setSyncError(error instanceof Error ? error.message : 'Could not save the status.');
+    setStatusBusyIds(current => new Set(current).add(id));
+    void write.then(() => {
+      mutationVersion.current += 1;
+      setItems(current => current.map(item => item.id === id ? { ...item, status, updatedAt } : item));
+      setSyncError('');
+    }).catch(error => {
+      setSyncError(error instanceof Error ? error.message : 'Could not update this status. Select it again to retry.');
     }).finally(() => {
       if (pendingStatusSaves.current.get(id) === write) pendingStatusSaves.current.delete(id);
+      setStatusBusyIds(current => { const next = new Set(current); next.delete(id); return next; });
     });
   }
 
@@ -225,9 +256,12 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
     if (deletingIds.current.has(id)) return;
     if (!window.confirm('Delete this saved opportunity from your account?')) return;
     deletingIds.current.add(id);
+    setDeletingUiIds(current => new Set(current).add(id));
     try {
-      const pending = pendingStatusSaves.current.get(id);
-      if (pending) await pending.catch(() => {});
+      const pendingStatus = pendingStatusSaves.current.get(id);
+      if (pendingStatus) await pendingStatus.catch(() => {});
+      const pendingForm = pendingFormWrites.current.get(id);
+      if (pendingForm) await pendingForm.catch(() => {});
       await deleteCloudOpportunity(id);
       mutationVersion.current += 1;
       setItems(current => current.filter(item => item.id !== id));
@@ -236,6 +270,7 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
       setSyncError(error instanceof Error ? error.message : 'Could not delete the opportunity.');
     } finally {
       deletingIds.current.delete(id);
+      setDeletingUiIds(current => { const next = new Set(current); next.delete(id); return next; });
     }
   }
 
@@ -267,7 +302,7 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
             <article className="stat-card"><span className="stat-icon"><CalendarDays size={18} /></span><span className="stat-label">Follow-ups due</span><strong>{dueFollowUps}</strong><small>Reminder scheduling coming next</small></article>
           </div>
           <div className="section-heading"><div><div className="eyebrow">YOUR PIPELINE</div><h2>Recently saved opportunities</h2></div><button className="text-button" onClick={() => setTab('opportunities')}>View all <ArrowUpRight size={15} /></button></div>
-          {items.length === 0 ? <div className="welcome-card"><div className="welcome-copy"><span className="welcome-kicker">A LITTLE MORE CLARITY</span><h3>Bring the right opportunities into focus.</h3><p>Save a role, compare it against your experience, and keep the details you need close at hand.</p><button className="button button-dark" onClick={openNew}>Capture your first role <ArrowUpRight size={16} /></button></div><div className="welcome-art" aria-hidden="true"><div className="art-ring ring-one" /><div className="art-ring ring-two" /><div className="art-leaf">✳</div><div className="art-note"><Target size={22} /><span>Intentional<br />career moves</span></div></div></div> : <div className="opportunity-list">{items.slice(0,4).map(item => <OpportunityCard key={item.id} item={item} onEdit={openEdit} onStatus={updateStatus} />)}</div>}
+          {items.length === 0 ? <div className="welcome-card"><div className="welcome-copy"><span className="welcome-kicker">A LITTLE MORE CLARITY</span><h3>Bring the right opportunities into focus.</h3><p>Save a role, compare it against your experience, and keep the details you need close at hand.</p><button className="button button-dark" onClick={openNew}>Capture your first role <ArrowUpRight size={16} /></button></div><div className="welcome-art" aria-hidden="true"><div className="art-ring ring-one" /><div className="art-ring ring-two" /><div className="art-leaf">✳</div><div className="art-note"><Target size={22} /><span>Intentional<br />career moves</span></div></div></div> : <div className="opportunity-list">{items.slice(0,4).map(item => <OpportunityCard key={item.id} item={item} busy={statusBusyIds.has(item.id) || deletingUiIds.has(item.id)} onEdit={openEdit} onStatus={updateStatus} />)}</div>}
           <div className="section-heading"><div><div className="eyebrow">YOUR DIRECTION</div><h2>What you're looking for</h2></div><button className="text-button" onClick={() => setTab('profile')}>View career profile <ArrowUpRight size={15} /></button></div>
           <div className="role-tags">{focusRoles.map(role => <span key={role}>{role}</span>)}</div>
           <div className="discovery-cta"><div><div className="eyebrow">JOB DISCOVERY</div><h2>Find relevant roles from employer career boards.</h2><p>Review ranked vacancies, check the scoring evidence, and shortlist roles you want to pursue.</p></div><button className="button button-primary" onClick={() => setTab('discover')}>Discover jobs <ArrowUpRight size={15}/></button></div>
@@ -276,7 +311,7 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
         {tab === 'opportunities' && <section className="page">
           <div className="eyebrow">YOUR PIPELINE</div><h1>My <em>opportunities.</em></h1><p className="intro">Capture roles, track your progress and see how each opportunity aligns with your next move.</p>
           <div className="list-toolbar"><div className="search-field"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search roles, companies or keywords" /></div><select value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter opportunities"><option value="active">Active opportunities</option><option value="all">All opportunities</option>{statuses.map(status => <option value={status} key={status}>{statusLabels[status]}</option>)}</select></div>
-          {visibleItems.length ? <div className="opportunity-list">{visibleItems.map(item => <OpportunityCard key={item.id} item={item} onEdit={openEdit} onStatus={updateStatus} onDelete={removeItem} />)}</div> : <div className="empty-state"><Search size={26}/><h2>{items.length ? 'No matching opportunities' : 'Your shortlist starts here'}</h2><p>{items.length ? 'Try another search or filter.' : 'Add a job advert manually. Paste its description and source URL to keep a record and receive an explainable fit assessment.'}</p>{items.length === 0 && <button className="button button-primary" onClick={openNew}><Plus size={17}/> Add opportunity</button>}</div>}
+          {visibleItems.length ? <div className="opportunity-list">{visibleItems.map(item => <OpportunityCard key={item.id} item={item} busy={statusBusyIds.has(item.id) || deletingUiIds.has(item.id)} onEdit={openEdit} onStatus={updateStatus} onDelete={removeItem} />)}</div> : <div className="empty-state"><Search size={26}/><h2>{items.length ? 'No matching opportunities' : 'Your shortlist starts here'}</h2><p>{items.length ? 'Try another search or filter.' : 'Add a job advert manually. Paste its description and source URL to keep a record and receive an explainable fit assessment.'}</p>{items.length === 0 && <button className="button button-primary" onClick={openNew}><Plus size={17}/> Add opportunity</button>}</div>}
         </section>}
 
         {tab === 'discover' && <DiscoveryDashboard user={user} onSaved={saved => { mutationVersion.current += 1; setItems(current => current.some(item => item.id === saved.id) ? current : [saved, ...current]); }} />}
@@ -290,23 +325,23 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
         <footer className="footer"><span>MY CAREER JOURNEY</span><span>Built around your next chapter.</span></footer>
       </main>
 
-      {showCapture && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget && !formSaving) setShowCapture(false); }}><form className="modal capture-modal" onSubmit={saveForm} noValidate>
-        <div className="modal-top"><div><div className="eyebrow">{editing ? 'UPDATE YOUR SHORTLIST' : 'GROW YOUR SHORTLIST'}</div><h2>{editing ? 'Edit opportunity' : 'Capture an opportunity'}</h2></div><button type="button" className="icon-button" onClick={() => setShowCapture(false)} disabled={formSaving} aria-label="Close"><X size={17}/></button></div>
+      {showCapture && <dialog className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) closeCapture(); }} onCancel={e => { e.preventDefault(); closeCapture(); }} ref={captureDialog} aria-modal="true" aria-labelledby="capture-dialog-title"><form className="modal capture-modal" onSubmit={saveForm} noValidate>
+        <div className="modal-top"><div><div className="eyebrow">{editing ? 'UPDATE YOUR SHORTLIST' : 'GROW YOUR SHORTLIST'}</div><h2 id="capture-dialog-title">{editing ? 'Edit opportunity' : 'Capture an opportunity'}</h2></div><button type="button" className="icon-button" onClick={closeCapture} disabled={formSaving} aria-label="Close"><X size={17}/></button></div>
         <p>Paste the advert details below. The source link is saved for reference; this version does not scrape or fetch third-party pages.</p>
         <div className="form-grid"><label className="span-two">Job title *<input disabled={formSaving} autoFocus value={form.title} onChange={e => update('title',e.target.value)} placeholder="e.g. Lead Technical Business Analyst" /></label><label>Company<input disabled={formSaving} value={form.company} onChange={e => update('company',e.target.value)} placeholder="Company name" /></label><label>Advert URL<input disabled={formSaving} type="url" value={form.sourceUrl} onChange={e => update('sourceUrl',e.target.value)} placeholder="https://…" /></label><label>Location / market<input disabled={formSaving} value={form.location} onChange={e => update('location',e.target.value)} placeholder="e.g. Remote — UK / Europe" /></label><label>Work arrangement<select disabled={formSaving} value={form.workArrangement} onChange={e => update('workArrangement',e.target.value)}><option value="unknown">Not specified</option><option value="remote">Fully remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select></label><label>Employment type<select disabled={formSaving} value={form.employmentType} onChange={e => update('employmentType',e.target.value as OpportunityInput['employmentType'])}><option value="unknown">Not specified</option><option value="permanent">Permanent</option><option value="contract">Contract</option><option value="temporary">Temporary</option><option value="either">Either / flexible</option></select></label><label>Seniority<input disabled={formSaving} value={form.seniority} onChange={e => update('seniority',e.target.value)} placeholder="Senior, Lead, Principal…" /></label><label>Industry<input disabled={formSaving} value={form.industry} onChange={e => update('industry',e.target.value)} placeholder="Fintech, wealth, SaaS…" /></label><label>Salary minimum<input disabled={formSaving} type="number" min="0" value={form.salaryMin ?? ''} onChange={e => update('salaryMin',e.target.value === '' ? null : Number(e.target.value))} placeholder="Optional" /></label><label>Salary maximum<input disabled={formSaving} type="number" min="0" value={form.salaryMax ?? ''} onChange={e => update('salaryMax',e.target.value === '' ? null : Number(e.target.value))} placeholder="Optional" /></label><label>Currency<select disabled={formSaving} value={form.salaryCurrency} onChange={e => update('salaryCurrency',e.target.value)}><option>ZAR</option><option>GBP</option><option>EUR</option><option>USD</option></select></label><label>Salary period<select disabled={formSaving} value={form.salaryPeriod} onChange={e => update('salaryPeriod',e.target.value as OpportunityInput['salaryPeriod'])}><option value="unknown">Not specified</option><option value="hour">Per hour</option><option value="day">Per day</option><option value="month">Per month</option><option value="year">Per year</option></select></label><label className="span-two">Job description *<textarea disabled={formSaving} rows={7} value={form.description} onChange={e => update('description',e.target.value)} placeholder="Paste the responsibilities, requirements and other relevant advert text…" /></label><label className="span-two">Your notes<textarea disabled={formSaving} rows={2} value={form.notes} onChange={e => update('notes',e.target.value)} placeholder="Why it interests you, questions to ask, contact details…" /></label></div>
         {formError && <p className="form-error" role="alert">{formError}</p>}
-        <div className="modal-actions"><button type="button" className="button button-quiet" disabled={formSaving} onClick={() => setShowCapture(false)}>Cancel</button><button type="submit" className="button button-primary" disabled={formSaving}>{formSaving ? 'Saving…' : editing ? 'Save changes' : 'Save & assess fit'}</button></div>
-      </form></div>}
+        <div className="modal-actions"><button type="button" className="button button-quiet" disabled={formSaving} onClick={closeCapture}>Cancel</button><button type="submit" className="button button-primary" disabled={formSaving}>{formSaving ? 'Saving…' : editing ? 'Save changes' : 'Save & assess fit'}</button></div>
+      </form></dialog>}
       <div className="mobile-search"><SlidersHorizontal size={16}/><span>Private career workspace · synced to your account</span><FileText size={16}/></div>
     </div>
   );
 }
 
-function OpportunityCard({item,onEdit,onStatus,onDelete}:{item:Opportunity;onEdit:(item:Opportunity)=>void;onStatus:(id:string,status:OpportunityStatus)=>void;onDelete?:(id:string)=>void}) {
+function OpportunityCard({item,busy,onEdit,onStatus,onDelete}:{item:Opportunity;busy:boolean;onEdit:(item:Opportunity)=>void;onStatus:(id:string,status:OpportunityStatus)=>void;onDelete?:(id:string)=>void}) {
   const assessment = assessFit(item);
   return <article className="opportunity-card">
-    <div className="opp-main"><div className="opp-topline"><span className="opp-company">{item.company || 'Company not specified'}</span><span className="opp-date">{new Date(item.updatedAt).toLocaleDateString()}</span></div><button className="opp-title" onClick={() => onEdit(item)}>{item.title}</button><div className="opp-meta"><span>{item.location || 'Location unknown'}</span><span>{item.employmentType === 'unknown' ? 'Employment type unknown' : item.employmentType}</span><span>{item.workArrangement}</span></div><div className="opp-actions"><button className="text-button" onClick={() => onEdit(item)}>Edit details</button>{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Original advert</a>}{onDelete && <button className="delete-button" onClick={() => onDelete(item.id)} aria-label="Delete opportunity"><Trash2 size={14}/></button>}</div></div>
-    <div className="opp-score"><div className="fit-number">{assessment.total}<small>/100</small></div><span>FIT INDICATOR</span><div className="fit-bar"><i style={{width:assessment.total + '%'}}/></div><p>{assessment.summary}</p><select value={item.status} onChange={e => onStatus(item.id,e.target.value as OpportunityStatus)} aria-label="Application status">{statuses.map(status => <option value={status} key={status}>{statusLabels[status]}</option>)}</select></div>
+    <div className="opp-main"><div className="opp-topline"><span className="opp-company">{item.company || 'Company not specified'}</span><span className="opp-date">{new Date(item.updatedAt).toLocaleDateString()}</span></div><button className="opp-title" disabled={busy} onClick={() => onEdit(item)}>{item.title}</button><div className="opp-meta"><span>{item.location || 'Location unknown'}</span><span>{item.employmentType === 'unknown' ? 'Employment type unknown' : item.employmentType}</span><span>{item.workArrangement}</span></div><div className="opp-actions"><button className="text-button" disabled={busy} onClick={() => onEdit(item)}>Edit details</button>{item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Original advert</a>}{onDelete && <button className="delete-button" disabled={busy} onClick={() => onDelete(item.id)} aria-label="Delete opportunity"><Trash2 size={14}/></button>}</div></div>
+    <div className="opp-score"><div className="fit-number">{assessment.total}<small>/100</small></div><span>FIT INDICATOR</span><div className="fit-bar"><i style={{width:assessment.total + '%'}}/></div><p>{assessment.summary}</p><select value={item.status} disabled={busy} onChange={e => onStatus(item.id,e.target.value as OpportunityStatus)} aria-label="Application status">{statuses.map(status => <option value={status} key={status}>{statusLabels[status]}</option>)}</select></div>
     <details className="assessment-details"><summary>View fit breakdown & screening flags</summary><div className="assessment-body">{assessment.dimensions.map(d => <div className="assessment-line" key={d.key}><div><strong>{d.label}</strong><small>{d.evidence.join(' · ')}</small>{d.caveat && <small className="caveat">{d.caveat}</small>}</div><b>{d.score}<small>/100</small></b></div>)}{assessment.flags.length > 0 && <div className="flag-list"><strong>Check before applying</strong>{assessment.flags.map(flag => <span key={flag}>• {flag}</span>)}</div>}</div></details>
   </article>;
 }
