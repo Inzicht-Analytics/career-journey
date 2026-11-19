@@ -94,3 +94,12 @@ test('Salary and remote-market scoring weights remain unchanged', () => {
   assert.equal(scored.dimensions.find(d => d.key === 'salary').weight, 20);
   assert.equal(scored.dimensions.find(d => d.key === 'market').weight, 15);
 });
+
+test('technical skills must match whole terms rather than substrings', () => {
+  const result = assessFit({ ...base, description: 'Interested in capital markets.', industry: '', title: 'Analyst' });
+  const technical = result.dimensions.find(d => d.key === 'technical');
+  assert.ok(technical);
+  assert.ok(!technical.evidence.includes('api'));
+  assert.ok(!technical.evidence.includes('rest'));
+  assert.equal(technical.score, 25);
+});
