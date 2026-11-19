@@ -107,6 +107,8 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
   const [tab, setTab] = useState<Tab>('overview');
   const [items, setItems] = useState<Opportunity[]>([]);
   const [dataReady, setDataReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [syncError, setSyncError] = useState('');
   const [showCapture, setShowCapture] = useState(false);
   const [editing, setEditing] = useState<Opportunity | null>(null);
@@ -143,17 +145,19 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
       if (active) {
         // Do not overwrite a locally updated record with an older query snapshot.
         if (mutationVersion.current === versionAtStart) setItems(rows);
+        setLoadFailed(false);
         setDataReady(true);
         setSyncError('');
       }
     }).catch(error => {
       if (active) {
         setSyncError(error instanceof Error ? error.message : 'Could not load your saved opportunities.');
+        setLoadFailed(true);
         setDataReady(true);
       }
     });
     return () => { active = false; };
-  }, [user.id]);
+  }, [user.id, loadAttempt]);
 
   const activeItems = items.filter(item => item.status !== 'archived' && item.status !== 'rejected' && item.status !== 'withdrawn');
   const strongMatches = activeItems.filter(item => assessFit(item).total >= 80).length;
@@ -276,6 +280,16 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
   }
 
   if (!dataReady) return <div className="auth-screen"><div className="auth-card">Loading your saved opportunities…</div></div>;
+  if (loadFailed) return <div className="auth-screen"><div className="auth-card">
+    <h2>Couldn't load your saved opportunities</h2>
+    <p role="alert">{syncError || 'Your saved records are still in your account. Please retry the connection.'}</p>
+    <p>The dashboard is paused so it doesn't incorrectly show an empty shortlist.</p>
+    <button className="button button-primary" onClick={() => {
+      setLoadFailed(false);
+      setDataReady(false);
+      setLoadAttempt(current => current + 1);
+    }}>Try again</button>
+  </div></div>;
 
   return (
     <div className="app-shell">
