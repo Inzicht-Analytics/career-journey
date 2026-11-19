@@ -13,6 +13,7 @@ type Board = {
   employer_name: string;
   provider: Provider;
   board_token: string;
+  lever_instance: 'global' | 'eu';
   last_synced_at: string | null;
 };
 type Job = {
@@ -35,11 +36,29 @@ function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: cors });
 }
 
+function decodeHtmlEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp|#39);/gi, (match, entity: string) => {
+    const named: Record<string, string> = {
+      amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'",
+    };
+    const key = entity.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(named, key)) return named[key];
+    const code = key.startsWith('#x') ? Number.parseInt(key.slice(2), 16) : Number.parseInt(key.slice(1), 10);
+    return Number.isInteger(code) && code >= 32 && code <= 0x10ffff
+      && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : ' ';
+  });
+}
+
 function cleanText(value: unknown, length = 30000): string {
-  return typeof value === 'string'
-    ? value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
-      .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/\s+/g, ' ').trim().slice(0, length)
-    : '';
+  if (typeof value !== 'string') return '';
+  // Greenhouse may return entity-encoded HTML; decode *before* stripping tags.
+  let text = value;
+  for (let round = 0; round < 4; round++) {
+    const decoded = decodeHtmlEntities(text);
+    if (decoded === text) break;
+    text = decoded;
+  }
+  return text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, length);
 }
 
 function safeDate(value: unknown): string | null {
@@ -87,9 +106,10 @@ async function fetchBoard(board: Board): Promise<Job[]> {
   if (board.provider !== 'greenhouse' && board.provider !== 'lever') throw new Error('Unsupported board provider');
   const token = encodeURIComponent(board.board_token);
   // Only fixed, allowlisted ATS hosts; do not fetch arbitrary user-provided URLs.
+  const leverHost = board.lever_instance === 'eu' ? 'api.eu.lever.co' : 'api.lever.co';
   const url = board.provider === 'greenhouse'
     ? 'https://boards-api.greenhouse.io/v1/boards/' + token + '/jobs?content=true'
-    : 'https://api.lever.co/v0/postings/' + token + '?mode=json';
+    : 'https://' + leverHost + '/v0/postings/' + token + '?mode=json';
   const response = await fetch(url, {
     headers: { Accept: 'application/json' },
     redirect: 'error',
@@ -115,7 +135,7 @@ async function fetchBoard(board: Board): Promise<Job[]> {
       };
     }
     const lists = Array.isArray(item.lists) ? item.lists.map(toRecord) : [];
-    const description = [item.descriptionPlain ?? item.description, ...lists.map(list => list.content)];
+    const description = [item.descriptionPlain ?? item.description, ...lists.map(list => list.content), item.additionalPlain ?? item.additional];
     return {
       external_id: String(item.id ?? ''), title: cleanText(item.text, 350),
       employer_name: board.employer_name,
@@ -144,7 +164,7 @@ Deno.serve(async (request: Request) => {
   if (authError || !user) return json({ error: 'Invalid session' }, 401);
 
   const { data, error: boardsError } = await database.from('employer_boards')
-    .select('id,employer_name,provider,board_token,last_synced_at')
+    .select('id,employer_name,provider,board_token,lever_instance,last_synced_at')
     .eq('user_id', user.id).eq('enabled', true).limit(MAX_BOARDS);
   if (boardsError) return json({ error: 'Could not load employer boards' }, 500);
 
