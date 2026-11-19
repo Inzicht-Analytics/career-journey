@@ -86,13 +86,19 @@ export function assessFit(job: Opportunity): FitAssessment {
     evidence: industryHits.length ? industryHits : ['Industry alignment is unclear from the advert text.'],
   });
 
-  const seniorityText = [job.title, job.seniority, job.description.slice(0, 1200)].join(' ').toLowerCase();
-  const seniorityMatch = seniorityHits.some(term => ['senior', 'lead', 'principal'].includes(term));
+  // Respect explicit role level before using descriptions that may mention a supervisor.
+  const explicitSeniority = [job.title, job.seniority].join(' ').toLowerCase();
+  const belowTarget = /\b(junior|graduate|entry.level|intern|trainee)\b/.test(explicitSeniority);
+  const targetLevel = /\b(senior|lead|principal)\b/.test(explicitSeniority);
+  const managerLevel = /\b(manager|head of)\b/.test(explicitSeniority);
+  const descriptionLevel = /\b(senior|lead|principal)\b/.test(job.description.slice(0, 1200).toLowerCase());
   dimensions.push({
     key: 'seniority', label: 'Seniority', weight: 15,
-    score: seniorityMatch ? 90 : (seniorityHits.length ? 55 : 45),
-    evidence: seniorityHits.length ? seniorityHits : ['No seniority level was detected.'],
-    caveat: seniorityText.includes('junior') || seniorityText.includes('graduate') ? 'The advert may be below the target seniority.' : undefined,
+    score: belowTarget ? 10 : targetLevel ? 90 : managerLevel ? 55 : descriptionLevel ? 65 : 45,
+    evidence: belowTarget ? ['Role title or classification indicates a junior/entry-level position.']
+      : targetLevel || managerLevel ? ['Explicit seniority level found in the title or classification.']
+        : descriptionLevel ? ['Seniority appears only in the description; verify the role level.'] : ['No seniority level was detected.'],
+    caveat: belowTarget ? 'This role is below your preferred Senior, Lead or Principal seniority.' : undefined,
   });
 
   const arrangement = job.workArrangement.toLowerCase();
