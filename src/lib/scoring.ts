@@ -33,7 +33,7 @@ const southAfricaTerms = ['south africa', 'south african', 'za-based', 'africa',
 function matches(text: string, terms: string[]) {
   const lower = text.toLowerCase();
   return terms.filter(term => {
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\  return terms.filter(term => lower.includes(term));');
+    const escaped = term.replace(/[^a-z0-9 ]/gi, char => '\\' + char);
     return new RegExp('(?:^|[^a-z0-9])' + escaped + '(?=$|[^a-z0-9])', 'i').test(lower);
   });
 }
