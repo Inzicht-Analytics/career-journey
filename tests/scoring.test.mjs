@@ -46,6 +46,24 @@ test('Salesforce mentioned in description alone does not imply a specialist BA r
   assert.ok(!technical.flags.some(flag => flag.includes('Salesforce-specialist')));
 });
 
+test('Junior BA mentioning senior colleagues scores as junior, not senior', () => {
+  const role = assessFit({
+    ...base,
+    title: 'Junior Business Analyst',
+    seniority: 'Junior',
+    description: 'Assist senior business analysts with requirements, UAT and documentation.',
+  });
+  const seniority = role.dimensions.find(d => d.key === 'seniority');
+  assert.ok(seniority);
+  assert.ok(seniority.score <= 25, 'Junior role must not score like a Senior role');
+  assert.ok(seniority.caveat?.includes('below your preferred'));
+});
+
+test('Explicit Senior Technical BA role retains expected seniority score', () => {
+  const role = assessFit(base);
+  assert.equal(role.dimensions.find(d => d.key === 'seniority').score, 90);
+});
+
 test('Salary and remote-market scoring weights remain unchanged', () => {
   const scored = assessFit(base);
   assert.equal(scored.dimensions.reduce((sum, d) => sum + d.weight, 0), 100);
