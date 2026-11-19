@@ -15,7 +15,7 @@
 .modal-backdrop{position:fixed;inset:0;background:#26352e66;z-index:5;display:grid;place-items:center;padding:20px}.modal{background:#fafaf6;border-radius:12px;width:min(100%,520px);padding:27px;box-shadow:0 20px 80px #1d302b30}.modal-top{display:flex;justify-content:space-between;align-items:start}.modal h2{font-family:'Playfair Display',serif;font-weight:500;font-size:27px;margin:7px 0 0;color:#334638}.icon-button{border:0;background:#eef0e9;border-radius:50%;width:30px;height:30px;font-size:21px;color:#637365}.modal>p{font-size:11px;color:#859086;line-height:1.7;margin:15px 0}.modal label{display:block;font-size:10px;color:#657468;margin:13px 0}.modal input,.modal textarea{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #e1e5db;border-radius:6px;background:#f2f3ed;font-size:11px}.modal input:disabled,.modal textarea:disabled{opacity:.7}.modal-actions{display:flex;align-items:center;justify-content:space-between;margin-top:20px}
 .mobile-search{display:none}
 @media(max-width:900px){.sidebar{width:205px}.main-area{margin-left:205px}.page{width:88%}.profile-grid{grid-template-columns:1fr}.welcome-copy{max-width:70%}}
-@media(max-width:650px){.sidebar{position:static;width:auto;height:auto;padding:13px 18px;border-right:0;border-bottom:1px solid #e2e4d9;display:block}.brand{margin:0}.side-label,.nav-list,.sidebar-bottom{display:none}.main-area{margin:0}.topbar{height:60px;padding:0 18px}.breadcrumb{font-size:8px}.topbar .button{padding:9px 11px;font-size:10px}.page{width:auto;margin:37px 20px 50px}.page h1{font-size:43px}.intro{font-size:12px}.stat-grid{gap:8px}.stat-card{padding:13px 11px;min-height:126px}.stat-label{font-size:9px}.stat-card strong{font-size:22px}.stat-card small{font-size:9px}.welcome-card{min-height:unset}.welcome-copy{padding:24px 20px;max-width:100%}.welcome-copy h3{font-size:23px}.welcome-art{display:none}.section-heading h2{font-size:18px}.subtle{display:none}.role-tags span{font-size:9px}.score-row{grid-template-columns:1.2fr 1fr 34px;font-size:10px;gap:8px}.footer{padding:17px 20px}.mobile-search{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:#eeefe7;color:#849083;font-size:10px}}
+@media(max-width:650px){.sidebar{position:static;width:auto;height:auto;padding:13px 18px;border-right:0;border-bottom:1px solid #e2e4d9;display:block}.brand{margin:0}.side-label,.sidebar-bottom{display:none}.main-area{margin:0}.topbar{height:60px;padding:0 18px}.breadcrumb{font-size:8px}.topbar .button{padding:9px 11px;font-size:10px}.page{width:auto;margin:37px 20px 50px}.page h1{font-size:43px}.intro{font-size:12px}.stat-grid{gap:8px}.stat-card{padding:13px 11px;min-height:126px}.stat-label{font-size:9px}.stat-card strong{font-size:22px}.stat-card small{font-size:9px}.welcome-card{min-height:unset}.welcome-copy{padding:24px 20px;max-width:100%}.welcome-copy h3{font-size:23px}.welcome-art{display:none}.section-heading h2{font-size:18px}.subtle{display:none}.role-tags span{font-size:9px}.score-row{grid-template-columns:1.2fr 1fr 34px;font-size:10px;gap:8px}.footer{padding:17px 20px}.mobile-search{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:#eeefe7;color:#849083;font-size:10px}}
 
 
 /* Opportunity capture and fit assessment */
@@ -97,3 +97,33 @@
 .discovery-cta .button{flex-shrink:0}
 @media(max-width:900px){.discovery-toolbar{flex-wrap:wrap}.discovery-toolbar .search-field{flex-basis:100%;min-height:42px}.listings-heading .subtle{display:none}}
 @media(max-width:650px){.discovery-stats{gap:7px}.discovery-stats .stat-card{padding:12px 9px;min-height:100px}.discovery-heading{align-items:start;flex-direction:column}.board-form-grid{grid-template-columns:1fr}.board-item{align-items:start;flex-direction:column}.board-controls{width:100%;justify-content:space-between}.discovery-select{flex:1;min-width:115px}.vacancy-card{padding:17px}.vacancy-titleline h3{font-size:20px}.vacancy-score{min-width:77px;padding:8px}.discovery-cta{flex-direction:column;align-items:start}.listings-heading{margin-top:25px}}
+
+/* Mobile primary navigation: all four destinations remain accessible. */
+@media (max-width:650px) {
+  .sidebar .nav-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-top: 15px;
+  }
+  .sidebar .nav-item {
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 9px;
+    gap: 7px;
+    font-size: 11px;
+    line-height: 1.25;
+    border: 1px solid #dce3d7;
+    background: #f6f7f2;
+  }
+  .sidebar .nav-item.active {
+    background: #dfe5da;
+    border-color: #cad8c7;
+  }
+  .sidebar .nav-item svg { flex: 0 0 auto; width: 16px; height: 16px; }
+  .sidebar .nav-count { margin-left: auto; }
+  .sidebar .nav-item:focus-visible {
+    outline: 2px solid #536d5b;
+    outline-offset: 2px;
+  }
+}
