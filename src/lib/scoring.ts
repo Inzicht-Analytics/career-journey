@@ -54,17 +54,31 @@ export function assessFit(job: Opportunity): FitAssessment {
   const techHits = matches(text, technicalTerms);
   const industryHits = matches(text, industryTerms);
   const seniorityHits = matches(text, seniorityTerms);
+  // A Salesforce-specialist BA title is not interchangeable with a general Technical BA.
+  // Judge role specialism using the title only: a passing Salesforce mention in the
+  // description must not downgrade a genuine technical / systems BA role.
+  const salesforceSpecialistTitle = /\bsalesforce\b/i.test(job.title)
+    && /\b(?:business analyst|ba|functional consultant|functional analyst|administrator|consultant)\b/i.test(job.title)
+    && !/\b(?:technical business analyst|technical ba|business systems analyst|systems integration analyst)\b/i.test(job.title);
   const dimensions: ScoreDimension[] = [];
 
+  const roleScore = ratioScore(roleHits.length, 5, 30);
+  const technicalScore = ratioScore(techHits.length, 7, 25);
   dimensions.push({
     key: 'role', label: 'Responsibilities & role alignment', weight: 20,
-    score: ratioScore(roleHits.length, 5, 30),
+    score: salesforceSpecialistTitle ? Math.min(roleScore, 40) : roleScore,
     evidence: roleHits.length ? roleHits : ['Limited role-specific language found; review the responsibilities manually.'],
+    caveat: salesforceSpecialistTitle
+      ? 'Salesforce-specific Business Analyst role: platform-focused requirements are not equivalent to general Technical BA responsibilities.'
+      : undefined,
   });
   dimensions.push({
     key: 'technical', label: 'Technical skills & experience', weight: 20,
-    score: ratioScore(techHits.length, 7, 25),
+    score: salesforceSpecialistTitle ? Math.min(technicalScore, 65) : technicalScore,
     evidence: techHits.length ? techHits : ['No strong technical keyword matches detected.'],
+    caveat: salesforceSpecialistTitle
+      ? 'Check for hands-on API, SQL, system integration and technical specification ownership; Salesforce platform expertise may be required.'
+      : undefined,
   });
   dimensions.push({
     key: 'industry', label: 'Industry experience', weight: 10,
@@ -128,6 +142,7 @@ export function assessFit(job: Opportunity): FitAssessment {
 
   const total = Math.round(dimensions.reduce((sum, item) => sum + item.score * item.weight, 0) / 100);
   const flags: string[] = [];
+  if (salesforceSpecialistTitle) flags.push('Salesforce-specialist Business Analyst title: lower priority than general Technical Business Analyst roles unless detailed responsibilities strongly match your experience.');
   if (!remote && hybrid) flags.push('Hybrid arrangement: verify that only short onboarding is required before fully remote work.');
   if (!remote && !hybrid) flags.push('Remote suitability is unconfirmed.');
   if (!eligibleRegion) flags.push('Employer eligibility to hire in South Africa needs confirmation.');
