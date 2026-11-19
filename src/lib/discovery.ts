@@ -35,6 +35,7 @@ export interface ImportedVacancy {
   retrieved_at: string;
   stale_at: string | null;
   review_status: ReviewStatus;
+  workplace_type: 'remote' | 'hybrid' | 'onsite' | null;
 }
 
 export interface BoardInput {
@@ -99,7 +100,7 @@ export async function removeEmployerBoard(userId: string, id: string): Promise<v
 
 export async function loadImportedVacancies(userId: string): Promise<ImportedVacancy[]> {
   const { data, error } = await client().from('imported_vacancies')
-    .select('id,employer_name,employer_board_id,title,location,description,canonical_url,provider,external_id,published_at,source_updated_at,retrieved_at,stale_at,review_status')
+    .select('id,employer_name,employer_board_id,title,location,description,canonical_url,provider,external_id,published_at,source_updated_at,retrieved_at,stale_at,review_status,workplace_type')
     .eq('user_id', userId).order('retrieved_at', { ascending: false }).limit(500);
   if (error) throw error;
   return (data ?? []) as ImportedVacancy[];
@@ -112,7 +113,7 @@ export async function setVacancyReviewStatus(userId: string, id: string, status:
 }
 
 function deriveWorkArrangement(text: string): string {
-  if (/\b(not remote|no remote|on.?site only|office.?based only)\b/i.test(text)) return 'onsite';
+  if (/\b(not remote|no remote|does not offer remote work|remote work (?:is not|isn't) (?:allowed|available|offered|permitted)|not (?:a |an )?remote (?:role|position)|on.?site only|office.?based only)\b/i.test(text)) return 'onsite';
   if (/\bhybrid\b/i.test(text)) return 'hybrid';
   if (/\b(remote|work from anywhere|distributed team)\b/i.test(text)) return 'remote';
   return 'unknown';
@@ -121,7 +122,8 @@ function deriveWorkArrangement(text: string): string {
 function deriveEmploymentType(text: string): Opportunity['employmentType'] {
   const permanent = /\b(permanent|full.?time employee)\b/i.test(text);
   const contract = /\b(contract|contractor|freelance)\b/i.test(text);
-  return permanent && contract ? 'either' : permanent ? 'permanent' : contract ? 'contract' : 'unknown';
+  const temporary = /\btemporary\b/i.test(text);
+  return permanent && contract ? 'either' : permanent ? 'permanent' : contract ? 'contract' : temporary ? 'temporary' : 'unknown';
 }
 
 export function asOpportunity(vacancy: ImportedVacancy): Opportunity {
@@ -136,9 +138,9 @@ export function asOpportunity(vacancy: ImportedVacancy): Opportunity {
     location: vacancy.location ?? '',
     sourceUrl: vacancy.canonical_url,
     description,
-    workArrangement: deriveWorkArrangement(text),
+    workArrangement: vacancy.workplace_type ?? deriveWorkArrangement(text),
     employmentType: deriveEmploymentType(text),
-    seniority: /\b(principal)\b/i.test(vacancy.title) ? 'Principal' : /\blead\b/i.test(vacancy.title) ? 'Lead' : /\bsenior\b/i.test(vacancy.title) ? 'Senior' : 'unknown',
+    seniority: /\b(junior|graduate|intern)\b/i.test(vacancy.title) ? 'Junior' : /\b(principal)\b/i.test(vacancy.title) ? 'Principal' : /\blead\b/i.test(vacancy.title) ? 'Lead' : /\bsenior\b/i.test(vacancy.title) ? 'Senior' : 'unknown',
     createdAt: now,
     updatedAt: now,
     sourceType: 'employer_feed',
