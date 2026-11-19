@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, LayoutDashboard, Plus, Search, Target, X, ExternalLink, Trash2, SlidersHorizontal, Github } from 'lucide-react';
 import { assessFit, scoreWeights } from './lib/scoring';
@@ -100,7 +100,7 @@ function App() {
     </div>
   );
 
-  return <CareerWorkspace user={session.user} onSignOut={async () => { await supabase?.auth.signOut(); }} />;
+  return <CareerWorkspace key={session.user.id} user={session.user} onSignOut={async () => { await supabase?.auth.signOut(); }} />;
 }
 
 function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
@@ -114,16 +114,29 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
   const [filter, setFilter] = useState('active');
   const [form, setForm] = useState<OpportunityInput>(emptyOpportunity);
   const [formError, setFormError] = useState('');
+  const [formSaving, setFormSaving] = useState(false);
+  const mutationVersion = useRef(0);
+  const pendingStatusSaves = useRef(new Map<string, Promise<void>>());
+  const deletingIds = useRef(new Set<string>());
 
   useEffect(() => {
     let active = true;
-    loadCloudOpportunities(user).then(rows => {
-      if (active) { setItems(rows); setDataReady(true); setSyncError(''); }
+    const versionAtStart = mutationVersion.current;
+    loadCloudOpportunities(user.id).then(rows => {
+      if (active) {
+        // Do not overwrite a locally updated record with an older query snapshot.
+        if (mutationVersion.current === versionAtStart) setItems(rows);
+        setDataReady(true);
+        setSyncError('');
+      }
     }).catch(error => {
-      if (active) { setSyncError(error instanceof Error ? error.message : 'Could not load your saved opportunities.'); setDataReady(true); }
+      if (active) {
+        setSyncError(error instanceof Error ? error.message : 'Could not load your saved opportunities.');
+        setDataReady(true);
+      }
     });
     return () => { active = false; };
-  }, [user]);
+  }, [user.id]);
 
   const activeItems = items.filter(item => item.status !== 'archived' && item.status !== 'rejected' && item.status !== 'withdrawn');
   const strongMatches = activeItems.filter(item => assessFit(item).total >= 80).length;
@@ -149,8 +162,9 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
   function update<K extends keyof OpportunityInput>(key: K, value: OpportunityInput[K]) {
     setForm(current => ({ ...current, [key]: value }));
   }
-  function saveForm(event: FormEvent<HTMLFormElement>) {
+  async function saveForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (formSaving) return;
     if (!form.title.trim()) { setFormError('Please add the job title.'); return; }
     if (!form.description.trim()) { setFormError('Please paste the job description so the fit assessment has evidence to work with.'); return; }
     if (form.sourceUrl.trim()) {
@@ -159,27 +173,70 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
         if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
       } catch { setFormError('Please enter a valid http or https advert URL.'); return; }
     }
+
+    setFormSaving(true);
+    setFormError('');
     const now = new Date().toISOString();
-    if (editing) {
-      const updated: Opportunity = { ...form, id: editing.id, createdAt: editing.createdAt, updatedAt: now };
-      setItems(current => current.map(item => item.id === editing.id ? updated : item));
-      saveCloudOpportunity(updated, user).then(() => setSyncError('')).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not sync your changes.'));
-    } else {
-      const item: Opportunity = { ...form, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
-      setItems(current => [item, ...current]);
-      saveCloudOpportunity(item, user).then(() => setSyncError('')).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not sync your changes.'));
+    const saved: Opportunity = {
+      ...form,
+      id: editing?.id ?? crypto.randomUUID(),
+      createdAt: editing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    try {
+      await saveCloudOpportunity(saved, user);
+      mutationVersion.current += 1;
+      setItems(current => editing
+        ? current.map(item => item.id === editing.id ? saved : item)
+        : [saved, ...current]);
+      setSyncError('');
+      setShowCapture(false);
+      setEditing(null);
+    } catch (error) {
+      // Keep the entered text and modal open so a failed write can be retried.
+      const message = error instanceof Error ? error.message : 'Could not save the opportunity.';
+      setFormError(message);
+      setSyncError(message);
+    } finally {
+      setFormSaving(false);
     }
-    setShowCapture(false);
   }
+
   function updateStatus(id: string, status: OpportunityStatus) {
+    if (deletingIds.current.has(id)) return;
     const existing = items.find(item => item.id === id);
     if (!existing) return;
     const updated = { ...existing, status, updatedAt: new Date().toISOString() };
+    mutationVersion.current += 1;
     setItems(current => current.map(item => item.id === id ? updated : item));
-    saveCloudOpportunity(updated, user).then(() => setSyncError('')).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not sync your changes.'));
+
+    // Serialize rapid updates, and allow deletion to await the final status write.
+    const previous = pendingStatusSaves.current.get(id) ?? Promise.resolve();
+    const write = previous.catch(() => {}).then(() => saveCloudOpportunity(updated, user));
+    pendingStatusSaves.current.set(id, write);
+    void write.then(() => setSyncError('')).catch(error => {
+      setSyncError(error instanceof Error ? error.message : 'Could not save the status.');
+    }).finally(() => {
+      if (pendingStatusSaves.current.get(id) === write) pendingStatusSaves.current.delete(id);
+    });
   }
-  function removeItem(id: string) {
-    if (window.confirm('Delete this saved opportunity from your account?')) { setItems(current => current.filter(item => item.id !== id)); deleteCloudOpportunity(id).catch(error => setSyncError(error instanceof Error ? error.message : 'Could not delete the opportunity.')); }
+
+  async function removeItem(id: string) {
+    if (deletingIds.current.has(id)) return;
+    if (!window.confirm('Delete this saved opportunity from your account?')) return;
+    deletingIds.current.add(id);
+    try {
+      const pending = pendingStatusSaves.current.get(id);
+      if (pending) await pending.catch(() => {});
+      await deleteCloudOpportunity(id);
+      mutationVersion.current += 1;
+      setItems(current => current.filter(item => item.id !== id));
+      setSyncError('');
+    } catch (error) {
+      setSyncError(error instanceof Error ? error.message : 'Could not delete the opportunity.');
+    } finally {
+      deletingIds.current.delete(id);
+    }
   }
 
   if (!dataReady) return <div className="auth-screen"><div className="auth-card">Loading your saved opportunities…</div></div>;
@@ -222,7 +279,7 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
           {visibleItems.length ? <div className="opportunity-list">{visibleItems.map(item => <OpportunityCard key={item.id} item={item} onEdit={openEdit} onStatus={updateStatus} onDelete={removeItem} />)}</div> : <div className="empty-state"><Search size={26}/><h2>{items.length ? 'No matching opportunities' : 'Your shortlist starts here'}</h2><p>{items.length ? 'Try another search or filter.' : 'Add a job advert manually. Paste its description and source URL to keep a record and receive an explainable fit assessment.'}</p>{items.length === 0 && <button className="button button-primary" onClick={openNew}><Plus size={17}/> Add opportunity</button>}</div>}
         </section>}
 
-        {tab === 'discover' && <DiscoveryDashboard user={user} onSaved={saved => setItems(current => current.some(item => item.id === saved.id) ? current : [saved, ...current])} />}
+        {tab === 'discover' && <DiscoveryDashboard user={user} onSaved={saved => { mutationVersion.current += 1; setItems(current => current.some(item => item.id === saved.id) ? current : [saved, ...current]); }} />}
 
         {tab === 'profile' && <section className="page">
           <div className="eyebrow">YOUR PROFESSIONAL NORTH STAR</div><h1>Career <em>profile.</em></h1><p className="intro">The criteria used to assess how closely an opportunity aligns with your experience and goals.</p>
@@ -233,12 +290,12 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
         <footer className="footer"><span>MY CAREER JOURNEY</span><span>Built around your next chapter.</span></footer>
       </main>
 
-      {showCapture && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setShowCapture(false); }}><form className="modal capture-modal" onSubmit={saveForm} noValidate>
-        <div className="modal-top"><div><div className="eyebrow">{editing ? 'UPDATE YOUR SHORTLIST' : 'GROW YOUR SHORTLIST'}</div><h2>{editing ? 'Edit opportunity' : 'Capture an opportunity'}</h2></div><button type="button" className="icon-button" onClick={() => setShowCapture(false)} aria-label="Close"><X size={17}/></button></div>
+      {showCapture && <div className="modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget && !formSaving) setShowCapture(false); }}><form className="modal capture-modal" onSubmit={saveForm} noValidate>
+        <div className="modal-top"><div><div className="eyebrow">{editing ? 'UPDATE YOUR SHORTLIST' : 'GROW YOUR SHORTLIST'}</div><h2>{editing ? 'Edit opportunity' : 'Capture an opportunity'}</h2></div><button type="button" className="icon-button" onClick={() => setShowCapture(false)} disabled={formSaving} aria-label="Close"><X size={17}/></button></div>
         <p>Paste the advert details below. The source link is saved for reference; this version does not scrape or fetch third-party pages.</p>
         <div className="form-grid"><label className="span-two">Job title *<input autoFocus value={form.title} onChange={e => update('title',e.target.value)} placeholder="e.g. Lead Technical Business Analyst" /></label><label>Company<input value={form.company} onChange={e => update('company',e.target.value)} placeholder="Company name" /></label><label>Advert URL<input type="url" value={form.sourceUrl} onChange={e => update('sourceUrl',e.target.value)} placeholder="https://…" /></label><label>Location / market<input value={form.location} onChange={e => update('location',e.target.value)} placeholder="e.g. Remote — UK / Europe" /></label><label>Work arrangement<select value={form.workArrangement} onChange={e => update('workArrangement',e.target.value)}><option value="unknown">Not specified</option><option value="remote">Fully remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select></label><label>Employment type<select value={form.employmentType} onChange={e => update('employmentType',e.target.value as OpportunityInput['employmentType'])}><option value="unknown">Not specified</option><option value="permanent">Permanent</option><option value="contract">Contract</option><option value="either">Either / flexible</option></select></label><label>Seniority<input value={form.seniority} onChange={e => update('seniority',e.target.value)} placeholder="Senior, Lead, Principal…" /></label><label>Industry<input value={form.industry} onChange={e => update('industry',e.target.value)} placeholder="Fintech, wealth, SaaS…" /></label><label>Salary minimum<input type="number" min="0" value={form.salaryMin ?? ''} onChange={e => update('salaryMin',e.target.value === '' ? null : Number(e.target.value))} placeholder="Optional" /></label><label>Salary maximum<input type="number" min="0" value={form.salaryMax ?? ''} onChange={e => update('salaryMax',e.target.value === '' ? null : Number(e.target.value))} placeholder="Optional" /></label><label>Currency<select value={form.salaryCurrency} onChange={e => update('salaryCurrency',e.target.value)}><option>ZAR</option><option>GBP</option><option>EUR</option><option>USD</option></select></label><label>Salary period<select value={form.salaryPeriod} onChange={e => update('salaryPeriod',e.target.value as OpportunityInput['salaryPeriod'])}><option value="unknown">Not specified</option><option value="hour">Per hour</option><option value="day">Per day</option><option value="month">Per month</option><option value="year">Per year</option></select></label><label className="span-two">Job description *<textarea rows={7} value={form.description} onChange={e => update('description',e.target.value)} placeholder="Paste the responsibilities, requirements and other relevant advert text…" /></label><label className="span-two">Your notes<textarea rows={2} value={form.notes} onChange={e => update('notes',e.target.value)} placeholder="Why it interests you, questions to ask, contact details…" /></label></div>
         {formError && <p className="form-error" role="alert">{formError}</p>}
-        <div className="modal-actions"><button type="button" className="button button-quiet" onClick={() => setShowCapture(false)}>Cancel</button><button type="submit" className="button button-primary">{editing ? 'Save changes' : 'Save & assess fit'}</button></div>
+        <div className="modal-actions"><button type="button" className="button button-quiet" disabled={formSaving} onClick={() => setShowCapture(false)}>Cancel</button><button type="submit" className="button button-primary" disabled={formSaving}>{formSaving ? 'Saving…' : editing ? 'Save changes' : 'Save & assess fit'}</button></div>
       </form></div>}
       <div className="mobile-search"><SlidersHorizontal size={16}/><span>Private career workspace · synced to your account</span><FileText size={16}/></div>
     </div>
