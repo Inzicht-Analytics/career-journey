@@ -56,23 +56,27 @@ const toRow = (item: Opportunity, userId: string) => {
 
 export async function loadCloudOpportunities(userId: string): Promise<Opportunity[]> {
   if (!supabase) throw new Error('Supabase is not configured.');
-  // Supabase defaults to at most 1,000 rows per response. Page with a stable
-  // secondary sort so older opportunities remain searchable and editable.
+  // Cursor pagination on immutable UUIDs prevents a concurrent updated_at
+  // change from shifting later pages (which happens with positional offsets).
   const pageSize = 500;
   const result: Opportunity[] = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase.from('opportunities')
+  let afterId: string | null = null;
+  while (true) {
+    let query = supabase.from('opportunities')
       .select(opportunityColumns)
       .eq('user_id', userId)
-      .order('updated_at', { ascending: false })
       .order('id', { ascending: true })
-      .range(offset, offset + pageSize - 1);
+      .limit(pageSize);
+    if (afterId !== null) query = query.gt('id', afterId);
+    const { data, error } = await query;
     if (error) throw error;
     const page = data ?? [];
     result.push(...page.map(row => fromRow(row as OpportunityRow)));
     if (page.length < pageSize) break;
+    afterId = page[page.length - 1].id;
   }
-  return result;
+  // Keep the workspace display order separate from the pagination cursor.
+  return result.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
 }
 
 /** Retrieve one account-owned opportunity without relying on list paging limits. */
