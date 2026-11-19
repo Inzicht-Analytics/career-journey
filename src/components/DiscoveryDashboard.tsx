@@ -26,6 +26,8 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
   const [boards, setBoards] = useState<EmployerBoard[]>([]);
   const [vacancies, setVacancies] = useState<ImportedVacancy[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -39,11 +41,20 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     let alive = true;
     Promise.all([loadEmployerBoards(user.id), loadImportedVacancies(user.id)])
       .then(([boardRows, jobRows]) => {
-        if (alive) { setBoards(boardRows); setVacancies(jobRows); }
-      }).catch(err => { if (alive) setError(err instanceof Error ? err.message : 'Could not load discovery data.'); })
-      .finally(() => { if (alive) setLoading(false); });
+        if (alive) {
+          setBoards(boardRows);
+          setVacancies(jobRows);
+          setLoadFailed(false);
+          setError('');
+        }
+      }).catch(err => {
+        if (alive) {
+          setLoadFailed(true);
+          setError(err instanceof Error ? err.message : 'Could not load discovery data.');
+        }
+      }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [user.id]);
+  }, [user.id, loadAttempt]);
 
   const ranked = useMemo(() => vacancies
     .map(job => ({ job, fit: assessVacancy(job), stale: vacancyIsStale(job) }))
@@ -128,6 +139,17 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
   }
 
   if (loading) return <section className="page"><p className="intro">Loading employer boards and vacancies…</p></section>;
+  if (loadFailed) return <section className="page">
+    <h1>Couldn't load job discovery</h1>
+    <p className="form-error" role="alert">{error}</p>
+    <p className="intro">Your imported vacancies and employer boards haven't been changed.</p>
+    <button className="button button-primary" onClick={() => {
+      setError('');
+      setLoading(true);
+      setLoadFailed(false);
+      setLoadAttempt(current => current + 1);
+    }}>Try loading again</button>
+  </section>;
 
   return <section className="page discovery-page">
     <div className="eyebrow">DISCOVER · ASSESS · SHORTLIST</div>
