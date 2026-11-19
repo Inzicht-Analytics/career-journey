@@ -1,7 +1,7 @@
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { assessFit } from './scoring';
-import { loadCloudOpportunities, saveCloudOpportunity } from './opportunities';
+import { loadCloudOpportunity, saveCloudOpportunity } from './opportunities';
 import { emptyOpportunity, type Opportunity } from '../types/opportunity';
 
 export type AtsProvider = 'greenhouse' | 'lever';
@@ -178,8 +178,7 @@ export async function saveImportedVacancy(user: User, vacancy: ImportedVacancy):
   } else {
     // A previous attempt may have saved this record before review_status failed.
     // Re-fetch the account-owned persisted record so retrying restores workspace state.
-    const rows = await loadCloudOpportunities(user.id);
-    const persisted = rows.find(item => item.id === existing.id);
+    const persisted = await loadCloudOpportunity(user.id, existing.id);
     if (!persisted) throw new Error('Saved opportunity was not found. Refresh and try again.');
     saved = persisted;
   }
