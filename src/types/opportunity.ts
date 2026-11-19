@@ -2,7 +2,7 @@ export type OpportunityStatus =
   | 'saved' | 'researching' | 'preparing' | 'applied'
   | 'interviewing' | 'offer' | 'rejected' | 'withdrawn' | 'archived';
 
-export type EmploymentType = 'permanent' | 'contract' | 'either' | 'unknown';
+export type EmploymentType = 'permanent' | 'contract' | 'temporary' | 'either' | 'unknown';
 export type SalaryPeriod = 'hour' | 'day' | 'month' | 'year' | 'unknown';
 
 export interface OpportunityInput {
