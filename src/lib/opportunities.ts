@@ -52,11 +52,11 @@ const toRow = (item: Opportunity, userId: string) => {
   };
 };
 
-export async function loadCloudOpportunities(user: User): Promise<Opportunity[]> {
+export async function loadCloudOpportunities(userId: string): Promise<Opportunity[]> {
   if (!supabase) throw new Error('Supabase is not configured.');
   const { data, error } = await supabase.from('opportunities')
     .select('id,title,company,location,source_url,description,employment_type,work_arrangement,seniority,industry,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at,source_type,external_source,external_id')
-    .eq('user_id', user.id).order('updated_at', { ascending: false });
+    .eq('user_id', userId).order('updated_at', { ascending: false });
   if (error) throw error;
   return (data ?? []).map(row => fromRow(row as OpportunityRow));
 }
