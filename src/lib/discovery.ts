@@ -1,10 +1,11 @@
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { assessFit } from './scoring';
-import { saveCloudOpportunity } from './opportunities';
+import { loadCloudOpportunities, saveCloudOpportunity } from './opportunities';
 import { emptyOpportunity, type Opportunity } from '../types/opportunity';
 
 export type AtsProvider = 'greenhouse' | 'lever';
+export type LeverInstance = 'global' | 'eu';
 export type ReviewStatus = 'new' | 'reviewed' | 'saved' | 'dismissed';
 
 export interface EmployerBoard {
@@ -12,6 +13,7 @@ export interface EmployerBoard {
   employer_name: string;
   provider: AtsProvider;
   board_token: string;
+  lever_instance: LeverInstance;
   region: string | null;
   enabled: boolean;
   last_synced_at: string | null;
@@ -39,6 +41,7 @@ export interface BoardInput {
   employer_name: string;
   provider: AtsProvider;
   board_token: string;
+  lever_instance: LeverInstance;
   region: string;
 }
 
@@ -61,7 +64,7 @@ function client() {
 
 export async function loadEmployerBoards(userId: string): Promise<EmployerBoard[]> {
   const { data, error } = await client().from('employer_boards')
-    .select('id,employer_name,provider,board_token,region,enabled,last_synced_at,last_sync_status')
+    .select('id,employer_name,provider,board_token,lever_instance,region,enabled,last_synced_at,last_sync_status')
     .eq('user_id', userId).order('employer_name', { ascending: true });
   if (error) throw error;
   return (data ?? []) as EmployerBoard[];
@@ -76,7 +79,8 @@ export async function addEmployerBoard(userId: string, board: BoardInput): Promi
   if (board.region.length > 120) throw new Error('Region must be under 120 characters.');
   const { error } = await client().from('employer_boards').insert({
     user_id: userId, employer_name, provider: board.provider,
-    board_token, region: board.region.trim() || null, enabled: true,
+    board_token, lever_instance: board.provider === 'lever' ? board.lever_instance : 'global',
+    region: board.region.trim() || null, enabled: true,
   });
   if (error) throw error;
 }
@@ -155,16 +159,29 @@ export function vacancyIsStale(vacancy: ImportedVacancy): boolean {
 }
 
 /** Saves a listing only on explicit user action; never submits an application. */
-export async function saveImportedVacancy(user: User, vacancy: ImportedVacancy): Promise<Opportunity | null> {
+export async function saveImportedVacancy(user: User, vacancy: ImportedVacancy): Promise<Opportunity> {
   const { data: existing, error: lookupError } = await client().from('opportunities')
     .select('id').eq('user_id', user.id)
     .eq('external_source', vacancy.provider).eq('external_id', vacancy.external_id)
     .maybeSingle();
   if (lookupError) throw lookupError;
-  let saved: Opportunity | null = null;
+  let saved: Opportunity;
   if (!existing) {
-    saved = { ...asOpportunity(vacancy), id: crypto.randomUUID(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), notes: 'Imported from ' + vacancy.provider + '. Verify the original advert, hiring eligibility and salary before applying.' };
+    saved = {
+      ...asOpportunity(vacancy),
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      notes: 'Imported from ' + vacancy.provider + '. Verify the original advert, hiring eligibility and salary before applying.',
+    };
     await saveCloudOpportunity(saved, user);
+  } else {
+    // A previous attempt may have saved this record before review_status failed.
+    // Re-fetch the account-owned persisted record so retrying restores workspace state.
+    const rows = await loadCloudOpportunities(user.id);
+    const persisted = rows.find(item => item.id === existing.id);
+    if (!persisted) throw new Error('Saved opportunity was not found. Refresh and try again.');
+    saved = persisted;
   }
   await setVacancyReviewStatus(user.id, vacancy.id, 'saved');
   return saved;
