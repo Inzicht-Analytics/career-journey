@@ -215,7 +215,8 @@ function CareerWorkspace({ user, onSignOut }: { user: User; onSignOut: () => Pro
         ? current.map(item => item.id === editing.id ? saved : item)
         : [saved, ...current]);
       setSyncError('');
-      closeCapture();
+      captureDialog.current?.close();
+      setShowCapture(false);
       setEditing(null);
       draftId.current = null;
     } catch (error) {
