@@ -101,8 +101,15 @@ export function assessFit(job: Opportunity): FitAssessment {
 
   const arrangement = job.workArrangement.toLowerCase();
   const locationText = [job.location, job.description.slice(0, 1600)].join(' ').toLowerCase();
-  const remote = arrangement.includes('remote') || /fully remote|remote-first|work from anywhere/.test(locationText);
-  const hybrid = arrangement.includes('hybrid') || locationText.includes('hybrid');
+  // Explicit ATS/work-arrangement classification outranks incidental description text.
+  // In particular, "hybrid; not fully remote" must never be graded as remote.
+  const knownRemote = arrangement === 'remote';
+  const knownHybrid = arrangement === 'hybrid';
+  const knownOnsite = arrangement === 'onsite';
+  const remoteExcluded = /\b(?:not (?:fully )?remote|no remote|does not offer remote|remote (?:work|working) (?:is )?not (?:available|allowed|offered))\b/.test(locationText);
+  const hybrid = knownHybrid || (!knownRemote && !knownOnsite && /\bhybrid\b/.test(locationText));
+  const remote = knownRemote || (!knownHybrid && !knownOnsite && !hybrid && !remoteExcluded
+    && /\b(?:fully remote|remote-first|remote work|remote role|work from anywhere)\b/.test(locationText));
   const eligibleRegion = matches(locationText, southAfricaTerms).length > 0;
   let marketScore = remote ? 95 : hybrid ? 35 : 20;
   if (eligibleRegion) marketScore = Math.min(100, marketScore + 5);
