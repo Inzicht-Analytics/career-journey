@@ -69,6 +69,6 @@ The **Discover jobs** section can manage employer-specific Greenhouse and Lever 
 - Inspect source, last retrieval date, fit breakdown and screening caveats. **Save to opportunities** is always an explicit user action; no applications are sent.
 - An employer's board API may omit salary, industry, remote/hiring restrictions or full job text. Neutral/unverified scoring is not proof of eligibility. Links can go stale.
 - This is not a comprehensive job search: without configured, verified boards there will be no discovered vacancies. Refresh is user-triggered, not scheduled.
-- Do not merge changes to `main` before GitHub CI passes, CodeRabbit has reviewed the PR, review findings are addressed, and the feature has been tested in Preview.
+- Do not merge changes to `main` before GitHub CI passes, CodeRabbit has reviewed the PR, review findings are addressed, the updated `sync-employer-jobs` Supabase Edge Function has been deployed and verified, Preview OAuth/persistence/discovery flows have been tested, and the repository owner explicitly approves the merge.
 
 See [employer board setup](docs/ATS_BOARD_SETUP.md) and [vacancy discovery design](docs/VACANCY_DISCOVERY.md).
