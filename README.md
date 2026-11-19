@@ -27,7 +27,7 @@ A dedicated Supabase project has been provisioned:
 - Region: London (`eu-west-2`)
 - Project URL: `https://duujovqubfxidurbtnrj.supabase.co`
 
-See [Supabase setup](docs/SUPABASE_SETUP.md) for local configuration and authentication setup. Never use Feno's Supabase credentials.
+See [Supabase setup](docs/SUPABASE_SETUP.md) for local configuration and authentication setup, and [GitHub OAuth setup](docs/GITHUB_OAUTH_SETUP.md) to enable optional GitHub sign-in. Never use Feno's Supabase credentials.
 
 ## Getting started
 
