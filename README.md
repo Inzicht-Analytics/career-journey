@@ -31,7 +31,7 @@ See [Supabase setup](docs/SUPABASE_SETUP.md) for local configuration and authent
 
 ## Getting started
 
-1. Install Node.js (current LTS) and npm.
+1. Install Node.js **22.6+** (a current Node 22 LTS release is recommended) and npm. The regression test runner uses Node.js TypeScript type stripping.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local` and add the project's publishable key.
 4. Run `npm run dev`.
