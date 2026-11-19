@@ -7,10 +7,10 @@ import {
   addEmployerBoard, assessVacancy, loadEmployerBoards, loadImportedVacancies,
   removeEmployerBoard, saveImportedVacancy, setBoardEnabled,
   setVacancyReviewStatus, syncEmployerBoards, vacancyIsStale,
-  type BoardInput, type EmployerBoard, type ImportedVacancy, type ReviewStatus,
+  type BoardInput, type EmployerBoard, type ImportedVacancy, type ReviewStatus, type LeverInstance,
 } from '../lib/discovery';
 
-const emptyBoard: BoardInput = { employer_name: '', provider: 'greenhouse', board_token: '', region: '' };
+const emptyBoard: BoardInput = { employer_name: '', provider: 'greenhouse', board_token: '', lever_instance: 'global', region: '' };
 type Filter = 'new' | 'all' | 'saved' | 'dismissed';
 const dateLabel = (date: string | null) =>
   date ? new Date(date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'Not yet';
@@ -120,9 +120,9 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     setBusy('job-' + job.id); setError(''); setNotice('');
     try {
       const saved = await saveImportedVacancy(user, job);
-      if (saved) onSaved(saved);
+      onSaved(saved);
       setVacancies(current => current.map(item => item.id === job.id ? { ...item, review_status: 'saved' } : item));
-      setNotice(saved ? 'Saved to My opportunities. Nothing has been submitted to the employer.' : 'This vacancy is already in My opportunities.');
+      setNotice('Confirmed in My opportunities. Nothing has been submitted to the employer.');
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not save this vacancy.'); }
     finally { setBusy(''); }
   }
@@ -156,12 +156,13 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
         <label>Employer name<input required maxLength={120} value={boardForm.employer_name} onChange={e => setBoardForm(v => ({ ...v, employer_name: e.target.value }))} placeholder="e.g. Employer name"/></label>
         <label>Provider<select value={boardForm.provider} onChange={e => setBoardForm(v => ({ ...v, provider: e.target.value as BoardInput['provider'] }))}><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option></select></label>
         <label>Board token / site slug<input required maxLength={100} autoComplete="off" value={boardForm.board_token} onChange={e => setBoardForm(v => ({ ...v, board_token: e.target.value }))} placeholder="From the official careers URL"/></label>
+        {boardForm.provider === 'lever' && <label>Lever API instance<select value={boardForm.lever_instance} onChange={e => setBoardForm(v => ({ ...v, lever_instance: e.target.value as LeverInstance }))}><option value="global">Global (api.lever.co)</option><option value="eu">EU (api.eu.lever.co)</option></select></label>}
         <label>Region / hiring market (optional)<input maxLength={120} value={boardForm.region} onChange={e => setBoardForm(v => ({ ...v, region: e.target.value }))} placeholder="e.g. South Africa / global remote"/></label>
       </div>
       <div className="discovery-actions"><button type="submit" className="button button-primary" disabled={Boolean(busy)}>Save board</button></div>
     </form>}
     {boards.length ? <div className="board-list">{boards.map(board => <article className="board-item" key={board.id}>
-      <div className="board-description"><strong>{board.employer_name}</strong><span>{board.provider === 'greenhouse' ? 'Greenhouse' : 'Lever'} · {board.region || 'Region not specified'} · Last checked {dateLabel(board.last_synced_at)}</span>{board.last_sync_status?.startsWith('error:') && <small className="caveat">Last sync failed — verify the token and provider.</small>}</div>
+      <div className="board-description"><strong>{board.employer_name}</strong><span>{board.provider === 'greenhouse' ? 'Greenhouse' : board.lever_instance === 'eu' ? 'Lever EU' : 'Lever Global'} · {board.region || 'Region not specified'} · Last checked {dateLabel(board.last_synced_at)}</span>{board.last_sync_status?.startsWith('error:') && <small className="caveat">Last sync failed — verify the token and provider.</small>}</div>
       <div className="board-controls"><label className="board-toggle"><input type="checkbox" checked={board.enabled} disabled={Boolean(busy)} onChange={() => void toggleBoard(board)}/> Enabled</label><button className="delete-button" title="Remove board" aria-label={'Remove ' + board.employer_name} disabled={Boolean(busy)} onClick={() => void deleteBoard(board)}><Trash2 size={16}/></button></div>
     </article>)}</div> : <div className="discovery-empty"><strong>No employer boards configured</strong><p>Add a verified employer's Greenhouse or Lever board to begin importing real vacancies. This is a curated feed, not a global web search.</p></div>}
 
@@ -182,11 +183,11 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
       <p className="vacancy-context">{fit.summary} Salary and South African hiring eligibility must be confirmed with the employer.</p>
       <div className="vacancy-actions">
         {safeHttps(job.canonical_url) && <a className="text-button" href={safeHttps(job.canonical_url)!} target="_blank" rel="noopener noreferrer">Original advert <ExternalLink size={14}/></a>}
-        {job.review_status === 'saved' ? <span className="vacancy-saved"><Check size={14}/> Saved to tracker</span> : <>
-          <button className="button button-primary" disabled={Boolean(busy)} onClick={() => void saveJob(job)}><Plus size={14}/> {busy === 'job-' + job.id ? 'Saving…' : 'Save to opportunities'}</button>
-          {job.review_status !== 'dismissed' && <button className="button button-quiet" disabled={Boolean(busy)} onClick={() => void review(job, 'dismissed')}>Dismiss</button>}
-          {job.review_status === 'dismissed' && <button className="button button-quiet" disabled={Boolean(busy)} onClick={() => void review(job, 'new')}>Restore</button>}
-        </>}
+        {job.review_status === 'saved' && <span className="vacancy-saved"><Check size={14}/> Previously saved</span>}
+        <button className="button button-primary" disabled={Boolean(busy)} onClick={() => void saveJob(job)}><Plus size={14}/> {busy === 'job-' + job.id ? 'Saving…' : job.review_status === 'saved' ? 'Verify / save again' : 'Save to opportunities'}</button>
+        {job.review_status !== 'saved' && (job.review_status !== 'dismissed'
+          ? <button className="button button-quiet" disabled={Boolean(busy)} onClick={() => void review(job, 'dismissed')}>Dismiss</button>
+          : <button className="button button-quiet" disabled={Boolean(busy)} onClick={() => void review(job, 'new')}>Restore</button>)}
       </div>
       <details className="assessment-details"><summary>Why this scored {fit.total}/100 <ArrowUpRight size={12}/></summary>
         <div className="assessment-body">{fit.dimensions.map(d => <div className="assessment-line" key={d.key}><div><strong>{d.label} ({d.weight}%)</strong><small>{d.evidence.join(' · ')}</small>{d.caveat && <small className="caveat">{d.caveat}</small>}</div><b>{d.score}<small>/100</small></b></div>)}
