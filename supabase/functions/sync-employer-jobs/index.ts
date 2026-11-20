@@ -152,7 +152,7 @@ async function fetchBoard(board: Board): Promise<Job[]> {
     const currency = typeof salaryRange.currency === 'string' && /^[A-Z]{3}$/i.test(salaryRange.currency)
       ? salaryRange.currency.toUpperCase() : null;
     const interval = typeof salaryRange.interval === 'string' ? salaryRange.interval.toLowerCase() : '';
-    const period = interval === 'year' || interval === 'yearly' || interval === 'annual'
+    const period: 'year' | 'month' | null = interval === 'year' || interval === 'yearly' || interval === 'annual'
       ? 'year' : interval === 'month' || interval === 'monthly' ? 'month' : null;
     const min = typeof salaryRange.min === 'number' && Number.isFinite(salaryRange.min) && salaryRange.min >= 0
       ? salaryRange.min : null;
