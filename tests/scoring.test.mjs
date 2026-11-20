@@ -103,3 +103,17 @@ test('technical skills must match whole terms rather than substrings', () => {
   assert.ok(!technical.evidence.includes('rest'));
   assert.equal(technical.score, 25);
 });
+
+test('structured Lever ZAR annual salary maps into the preferred monthly band', () => {
+  const result = assessFit({ ...base, salaryMin: 840000, salaryMax: 1080000, salaryCurrency: 'ZAR', salaryPeriod: 'year' });
+  const salary = result.dimensions.find(d => d.key === 'salary');
+  assert.equal(salary.score, 100);
+  assert.match(salary.evidence[0], /overlaps/);
+});
+
+test('unsupported or absent salary information remains neutral', () => {
+  const missing = assessFit({ ...base, salaryMin: null, salaryMax: null, salaryPeriod: 'unknown' });
+  const unsupported = assessFit({ ...base, salaryMin: 100000, salaryMax: 120000, salaryCurrency: 'GBP', salaryPeriod: 'year' });
+  assert.equal(missing.dimensions.find(d => d.key === 'salary').score, 50);
+  assert.equal(unsupported.dimensions.find(d => d.key === 'salary').score, 50);
+});
