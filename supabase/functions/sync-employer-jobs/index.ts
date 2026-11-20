@@ -143,7 +143,15 @@ async function fetchBoard(board: Board): Promise<Job[]> {
     const workplaceType = workplace === 'remote' ? 'remote'
       : workplace === 'hybrid' ? 'hybrid'
       : workplace === 'on-site' || workplace === 'onsite' ? 'onsite' : null;
-    const description = [item.descriptionPlain ?? item.description, ...lists.map(list => list.content), item.additionalPlain ?? item.additional];
+    const salaryRange = toRecord(item.salaryRange);
+    const salaryEvidence = [item.salaryDescriptionPlain ?? item.salaryDescription,
+      typeof salaryRange.min === 'number' && typeof salaryRange.max === 'number'
+        ? 'Advertised salary range: ' + salaryRange.min + '–' + salaryRange.max +
+          (typeof salaryRange.currency === 'string' ? ' ' + salaryRange.currency : '') +
+          (typeof salaryRange.interval === 'string' ? ' per ' + salaryRange.interval : '')
+        : null];
+    const description = [item.descriptionPlain ?? item.description, ...lists.map(list => list.content), item.additionalPlain ?? item.additional,
+      ...salaryEvidence];
     return {
       external_id: String(item.id ?? ''), title: cleanText(item.text, 350),
       employer_name: board.employer_name,
