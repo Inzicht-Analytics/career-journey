@@ -22,6 +22,10 @@ type Job = {
   employer_name: string;
   location: string | null;
   workplace_type: 'remote' | 'hybrid' | 'onsite' | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  salary_period: 'month' | 'year' | null;
   canonical_url: string;
   description: string | null;
   published_at: string | null;
@@ -132,6 +136,7 @@ async function fetchBoard(board: Board): Promise<Job[]> {
         employer_name: board.employer_name,
         location: cleanText(toRecord(item.location).name, 350) || null,
         workplace_type: null,
+        salary_min: null, salary_max: null, salary_currency: null, salary_period: null,
         canonical_url: safeUrl(item.absolute_url),
         description: cleanText(item.content) || null,
         published_at: null,
@@ -144,6 +149,17 @@ async function fetchBoard(board: Board): Promise<Job[]> {
       : workplace === 'hybrid' ? 'hybrid'
       : workplace === 'on-site' || workplace === 'onsite' ? 'onsite' : null;
     const salaryRange = toRecord(item.salaryRange);
+    const currency = typeof salaryRange.currency === 'string' && /^[A-Z]{3}$/i.test(salaryRange.currency)
+      ? salaryRange.currency.toUpperCase() : null;
+    const interval = typeof salaryRange.interval === 'string' ? salaryRange.interval.toLowerCase() : '';
+    const period = interval === 'year' || interval === 'yearly' || interval === 'annual'
+      ? 'year' : interval === 'month' || interval === 'monthly' ? 'month' : null;
+    const min = typeof salaryRange.min === 'number' && Number.isFinite(salaryRange.min) && salaryRange.min >= 0
+      ? salaryRange.min : null;
+    const max = typeof salaryRange.max === 'number' && Number.isFinite(salaryRange.max) && salaryRange.max >= 0
+      ? salaryRange.max : null;
+    const validSalary = Boolean(currency && period && (min !== null || max !== null)
+      && (min === null || max === null || min <= max));
     const salaryEvidence = [item.salaryDescriptionPlain ?? item.salaryDescription,
       typeof salaryRange.min === 'number' && typeof salaryRange.max === 'number'
         ? 'Advertised salary range: ' + salaryRange.min + '–' + salaryRange.max +
@@ -157,6 +173,10 @@ async function fetchBoard(board: Board): Promise<Job[]> {
       employer_name: board.employer_name,
       location: cleanText(toRecord(item.categories).location, 350) || null,
       workplace_type: workplaceType,
+      salary_min: validSalary ? min : null,
+      salary_max: validSalary ? max : null,
+      salary_currency: validSalary ? currency : null,
+      salary_period: validSalary ? period : null,
       canonical_url: safeUrl(item.hostedUrl),
       description: cleanText(description.filter(part => typeof part === 'string').join(' ')) || null,
       published_at: safeDate(item.createdAt),
