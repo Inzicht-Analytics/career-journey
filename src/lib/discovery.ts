@@ -37,6 +37,10 @@ export interface ImportedVacancy {
   stale_at: string | null;
   review_status: ReviewStatus;
   workplace_type: 'remote' | 'hybrid' | 'onsite' | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  salary_period: 'month' | 'year' | null;
 }
 
 export interface BoardInput {
@@ -101,7 +105,7 @@ export async function removeEmployerBoard(userId: string, id: string): Promise<v
 
 export async function loadImportedVacancies(userId: string): Promise<ImportedVacancy[]> {
   const { data, error } = await client().from('imported_vacancies')
-    .select('id,employer_name,employer_board_id,title,location,description,canonical_url,provider,external_id,published_at,source_updated_at,retrieved_at,stale_at,review_status,workplace_type')
+    .select('id,employer_name,employer_board_id,title,location,description,canonical_url,provider,external_id,published_at,source_updated_at,retrieved_at,stale_at,review_status,workplace_type,salary_min,salary_max,salary_currency,salary_period')
     .eq('user_id', userId).order('retrieved_at', { ascending: false }).limit(500);
   if (error) throw error;
   return (data ?? []) as ImportedVacancy[];
@@ -133,6 +137,10 @@ export function asOpportunity(vacancy: ImportedVacancy): Opportunity {
     sourceUrl: vacancy.canonical_url,
     description,
     workArrangement: vacancy.workplace_type ?? deriveWorkArrangement(text),
+    salaryMin: vacancy.salary_min,
+    salaryMax: vacancy.salary_max,
+    salaryCurrency: vacancy.salary_currency ?? 'ZAR',
+    salaryPeriod: vacancy.salary_period ?? 'unknown',
     employmentType: deriveEmploymentType(text),
     seniority: /\b(junior|graduate|intern)\b/i.test(vacancy.title) ? 'Junior' : /\b(principal)\b/i.test(vacancy.title) ? 'Principal' : /\blead\b/i.test(vacancy.title) ? 'Lead' : /\bsenior\b/i.test(vacancy.title) ? 'Senior' : 'unknown',
     createdAt: now,
