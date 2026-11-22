@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { withinDeadline } from './deadline.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -183,16 +184,6 @@ async function fetchBoard(board: Board, deadline: AbortSignal): Promise<Job[]> {
       source_updated_at: null,
     };
   }).filter(job => job.external_id && job.title && job.canonical_url);
-}
-
-// Abort database HTTP requests as well as provider fetches when the overall budget expires.
-async function withinDeadline<T>(operation: PromiseLike<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) throw new Error('Refresh time budget reached');
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(new Error('Refresh time budget reached'));
-    signal.addEventListener('abort', onAbort, { once: true });
-    Promise.resolve(operation).then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
-  });
 }
 
 Deno.serve(async (request: Request) => {
