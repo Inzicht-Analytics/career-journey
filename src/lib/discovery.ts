@@ -55,11 +55,13 @@ export interface SyncOutcome {
   employer: string;
   count: number;
   skipped?: boolean;
+  reason?: 'recent' | 'budget';
   error?: string;
 }
 export interface SyncResult {
   total: number;
   boards: SyncOutcome[];
+  budgetReached?: boolean;
   message: string;
 }
 
