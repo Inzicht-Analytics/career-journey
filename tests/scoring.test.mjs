@@ -130,3 +130,23 @@ test('explicit hybrid arrangement remains authoritative despite wording', () => 
   const result = assessFit({ ...base, workArrangement: 'hybrid', description: 'Not a hybrid role.' });
   assert.match(result.dimensions.find(d => d.key === 'market').evidence[0], /Hybrid/);
 });
+
+test('negated remote role is not scored as remote when arrangement is unknown', () => {
+  const role = assessFit({
+    ...base,
+    workArrangement: 'unknown',
+    location: 'Johannesburg',
+    description: 'This is not a hybrid role. This is not a remote role. Office attendance is required.',
+  });
+  const market = role.dimensions.find(d => d.key === 'market');
+  assert.equal(market.score, 20);
+  assert.match(market.evidence[0], /not established/);
+});
+
+test('explicit remote and hybrid classifications stay authoritative', () => {
+  for (const arrangement of ['remote', 'hybrid']) {
+    const role = assessFit({ ...base, workArrangement: arrangement, description: 'This is not a remote role.' });
+    const market = role.dimensions.find(d => d.key === 'market');
+    assert.match(market.evidence[0], arrangement === 'remote' ? /Remote work indicated/ : /Hybrid work indicated/);
+  }
+});
