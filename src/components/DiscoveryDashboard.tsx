@@ -108,13 +108,25 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
       const result = await syncEmployerBoards();
       const [boardRows, jobRows] = await Promise.all([loadEmployerBoards(user.id), loadImportedVacancies(user.id)]);
       setBoards(boardRows); setVacancies(jobRows);
-      const failures = result.boards.filter(b => b.error);
-      const skipped = result.boards.filter(b => b.skipped).length;
+      const failures = result.boards.filter(b => b.error && !b.skipped);
+      const recent = result.boards.filter(b => b.reason === 'recent' || (b.skipped && !b.reason && !b.error)).length;
+      const budgetSkipped = result.boards.filter(b => b.reason === 'budget').length;
       setNotice(result.total + ' listings retrieved across your configured employer boards.' +
-        (skipped ? ' ' + skipped + ' board(s) recently checked; skipped.' : '') +
+        (recent ? ' ' + recent + ' board(s) recently checked; skipped.' : '') +
+        (budgetSkipped ? ' ' + budgetSkipped + ' board(s) deferred by the refresh time limit; retry later.' : '') +
         (failures.length ? ' ' + failures.length + ' board(s) failed: ' + failures.map(b => b.employer).join(', ') + '. Check the board setup.' : '') +
         ' Results are not a complete job-market search.');
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not sync boards.'); }
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Could not sync boards.';
+      // A timed-out request can already have persisted earlier boards; reload those records.
+      try {
+        const [boardRows, jobRows] = await Promise.all([loadEmployerBoards(user.id), loadImportedVacancies(user.id)]);
+        setBoards(boardRows); setVacancies(jobRows);
+        setError(reason + ' Any completed imports have been reloaded. Retry the remaining boards later.');
+      } catch {
+        setError(reason + ' Existing listings could not be reloaded; try again.');
+      }
+    }
     finally { setBusy(''); }
   }
 
