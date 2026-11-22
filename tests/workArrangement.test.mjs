@@ -24,3 +24,9 @@ test('negated hybrid and incidental distributed-team references do not imply hyb
   assert.equal(deriveWorkArrangement('You will collaborate with a distributed team across Europe.'), 'unknown');
   assert.equal(deriveWorkArrangement('This is not a hybrid role.'), 'unknown');
 });
+
+test('negated remote position is not classified as remote', () => {
+  assert.equal(deriveWorkArrangement('This is not a remote position. Office attendance is required every day.'), 'onsite');
+  assert.equal(deriveWorkArrangement('This is not a remote role.'), 'onsite');
+  assert.equal(deriveWorkArrangement('This is a remote position.'), 'remote');
+});
