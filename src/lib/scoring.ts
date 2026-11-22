@@ -110,7 +110,8 @@ export function assessFit(job: Opportunity): FitAssessment {
   const knownHybrid = arrangement === 'hybrid';
   const knownOnsite = arrangement === 'onsite';
   const remoteExcluded = /\b(?:not (?:fully )?remote|no remote|does not offer remote|remote (?:work|working) (?:is )?not (?:available|allowed|offered))\b/.test(locationText);
-  const hybrid = knownHybrid || (!knownRemote && !knownOnsite && /\bhybrid\b/.test(locationText));
+  const hybridNegated = /\b(?:not|no|without)\s+(?:a\s+)?hybrid\b|\bhybrid\s+(?:work(?:ing)?\s+)?(?:is\s+)?not\s+(?:available|offered|allowed)\b/.test(locationText);
+  const hybrid = knownHybrid || (!knownRemote && !knownOnsite && !hybridNegated && /\bhybrid\b/.test(locationText));
   const remote = knownRemote || (!knownHybrid && !knownOnsite && !hybrid && !remoteExcluded
     && /\b(?:fully remote|remote-first|remote work|remote role|work from anywhere)\b/.test(locationText));
   const eligibleRegion = matches(locationText, southAfricaTerms).length > 0;
