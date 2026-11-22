@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty",
-    "test": "node --experimental-strip-types --test tests/scoring.test.mjs tests/workArrangement.test.mjs"
+    "test": "node --experimental-strip-types --test tests/scoring.test.mjs tests/workArrangement.test.mjs tests/syncDeadline.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.0.0",
