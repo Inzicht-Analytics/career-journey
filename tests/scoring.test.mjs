@@ -117,3 +117,16 @@ test('unsupported or absent salary information remains neutral', () => {
   assert.equal(missing.dimensions.find(d => d.key === 'salary').score, 50);
   assert.equal(unsupported.dimensions.find(d => d.key === 'salary').score, 50);
 });
+
+test('negated hybrid description does not regain hybrid score', () => {
+  const result = assessFit({ ...base, workArrangement: 'unknown', location: 'Johannesburg', description: 'This is not a hybrid role. Office attendance required.' });
+  const market = result.dimensions.find(d => d.key === 'market');
+  assert.ok(market);
+  assert.match(market.evidence[0], /not established/);
+  assert.ok(!result.flags.some(flag => /Hybrid arrangement/.test(flag)));
+});
+
+test('explicit hybrid arrangement remains authoritative despite wording', () => {
+  const result = assessFit({ ...base, workArrangement: 'hybrid', description: 'Not a hybrid role.' });
+  assert.match(result.dimensions.find(d => d.key === 'market').evidence[0], /Hybrid/);
+});
