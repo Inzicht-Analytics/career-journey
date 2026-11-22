@@ -6,15 +6,16 @@ alter table public.imported_vacancies
   add column if not exists salary_currency text,
   add column if not exists salary_period text;
 
-do $
-begin
-  if not exists (
-    select 1 from pg_constraint
-    where conname = 'imported_vacancies_salary_period_check'
-      and conrelid = 'public.imported_vacancies'::regclass
-  ) then
-    alter table public.imported_vacancies
-      add constraint imported_vacancies_salary_period_check
-      check (salary_period is null or salary_period in ('month', 'year'));
-  end if;
-end $;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'imported_vacancies_salary_period_check'
+      AND conrelid = 'public.imported_vacancies'::regclass
+  ) THEN
+    ALTER TABLE public.imported_vacancies
+      ADD CONSTRAINT imported_vacancies_salary_period_check
+      CHECK (salary_period IS NULL OR salary_period IN ('month', 'year'));
+  END IF;
+END
+$$;
