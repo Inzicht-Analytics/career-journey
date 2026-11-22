@@ -8,7 +8,7 @@ export function deriveWorkArrangement(text: string): 'remote' | 'hybrid' | 'onsi
   if (!hybridNegated && /\bhybrid\b/i.test(text)) return 'hybrid';
 
   // Reject negative statements before considering affirmative remote wording.
-  if (/\b(?:not (?:fully )?remote|no remote(?: work(?:ing)?)?|does not (?:offer|allow|permit) remote(?: work(?:ing)?)?|remote work(?:ing)? (?:is|are) not (?:available|allowed|offered|permitted)|office[- ]based(?: role| position| only)?|on[- ]?site only)\b/i.test(text)) {
+  if (/\b(?:not (?:an? )?(?:fully )?remote(?: position| role)?|no remote(?: work(?:ing)?)?|does not (?:offer|allow|permit) remote(?: work(?:ing)?)?|remote work(?:ing)? (?:is|are) not (?:available|allowed|offered|permitted)|office[- ]based(?: role| position| only)?|on[- ]?site only)\b/i.test(text)) {
     return 'onsite';
   }
 
