@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { withinDeadline } from './deadline.ts';
+import { withinDeadline, recordBoardFailure } from './deadline.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -263,6 +263,8 @@ Deno.serve(async (request: Request) => {
             return;
           }
           const message = error instanceof Error ? error.message : 'Provider request failed';
+          // Record the provider failure before the best-effort DB update can stall.
+          recordBoardFailure(outcomes, index, board.employer_name, message);
           try {
             await withinDeadline(database.from('employer_boards')
               .update({ last_sync_status: 'error: ' + message.slice(0, 180) })
@@ -271,7 +273,6 @@ Deno.serve(async (request: Request) => {
           } catch {
             // The original provider/database failure is still reported in the response.
           }
-          outcomes[index] = { employer: board.employer_name, count: 0, error: message };
         }
       }
     }
