@@ -7,3 +7,16 @@ export async function withinDeadline<T>(operation: PromiseLike<T>, signal: Abort
     Promise.resolve(operation).then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
   });
 }
+
+/**
+ * Publish a provider failure synchronously, before a best-effort status write
+ * can stall or be aborted. This keeps the response truthful at the deadline.
+ */
+export function recordBoardFailure(
+  outcomes: Array<{ employer: string; count: number; error?: string }>,
+  index: number,
+  employer: string,
+  message: string,
+): void {
+  outcomes[index] = { employer, count: 0, error: message };
+}
