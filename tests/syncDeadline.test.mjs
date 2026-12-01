@@ -46,3 +46,23 @@ test('failure recording preserves other completed boards', () => {
   assert.equal(outcomes[0].count, 12);
   assert.deepEqual(outcomes[1], { employer: 'Second employer', count: 0, error: 'Provider unavailable' });
 });
+
+test('already-aborted deadline observes an operation rejection', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    withinDeadline(Promise.reject(new Error('late provider failure')), controller.signal),
+    /time budget reached/,
+  );
+  await new Promise(resolve => setImmediate(resolve));
+});
+
+test('deadline removes its listener immediately on cancellation', async () => {
+  const controller = new AbortController();
+  const { getEventListeners } = await import('node:events');
+  const pending = withinDeadline(new Promise(() => {}), controller.signal);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 1);
+  controller.abort();
+  await assert.rejects(pending, /time budget reached/);
+  assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+});
