@@ -10,11 +10,11 @@ type OpportunityRow = {
   seniority: string | null; industry: string | null;
   salary_min: number | string | null; salary_max: number | string | null;
   salary_currency: string | null; salary_period: string | null;
-  status: string; notes: string | null; created_at: string; updated_at: string;
+  status: string; notes: string | null; follow_up_at: string | null; created_at: string; updated_at: string;
   source_type: string | null; external_source: string | null; external_id: string | null;
 };
 
-const opportunityColumns = 'id,title,company,location,source_url,description,employment_type,work_arrangement,seniority,industry,salary_min,salary_max,salary_currency,salary_period,status,notes,created_at,updated_at,source_type,external_source,external_id';
+const opportunityColumns = 'id,title,company,location,source_url,description,employment_type,work_arrangement,seniority,industry,salary_min,salary_max,salary_currency,salary_period,status,notes,follow_up_at,created_at,updated_at,source_type,external_source,external_id';
 
 const fromRow = (row: OpportunityRow): Opportunity => ({
   id: row.id, title: row.title, company: row.company ?? '',
@@ -29,7 +29,7 @@ const fromRow = (row: OpportunityRow): Opportunity => ({
   salaryPeriod: ['hour','day','month','year'].includes(row.salary_period ?? '')
     ? row.salary_period as Opportunity['salaryPeriod'] : 'unknown',
   status: row.status === 'ready_to_apply' ? 'preparing' : row.status as OpportunityStatus,
-  notes: row.notes ?? '', createdAt: row.created_at, updatedAt: row.updated_at,
+  notes: row.notes ?? '', followUpAt: row.follow_up_at ?? null, createdAt: row.created_at, updatedAt: row.updated_at,
   sourceType: row.source_type === 'employer_feed' ? 'employer_feed' : row.source_type === 'url_import' ? 'url_import' : 'manual',
   externalSource: row.external_source, externalId: row.external_id,
 });
@@ -50,7 +50,7 @@ const toRow = (item: Opportunity, userId: string) => {
     salary_period: item.salaryPeriod || 'unknown',
     status: item.status === 'preparing' ? 'ready_to_apply' : item.status,
     fit_score: fit.total, fit_breakdown: fit.dimensions, screening_flags: fit.flags,
-    notes: item.notes || null, updated_at: item.updatedAt,
+    notes: item.notes || null, follow_up_at: item.followUpAt, updated_at: item.updatedAt,
   };
 };
 

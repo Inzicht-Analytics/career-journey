@@ -21,6 +21,7 @@ export interface OpportunityInput {
   salaryPeriod: SalaryPeriod;
   status: OpportunityStatus;
   notes: string;
+  followUpAt: string | null;
 }
 
 export interface Opportunity extends OpportunityInput {
@@ -37,7 +38,7 @@ export const emptyOpportunity: OpportunityInput = {
   workArrangement: 'unknown', employmentType: 'unknown',
   seniority: 'unknown', industry: '', description: '',
   salaryMin: null, salaryMax: null, salaryCurrency: 'ZAR',
-  salaryPeriod: 'unknown', status: 'saved', notes: '',
+  salaryPeriod: 'unknown', status: 'saved', notes: '', followUpAt: null,
 };
 
 export const statusLabels: Record<OpportunityStatus, string> = {
