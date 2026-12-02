@@ -1,6 +1,5 @@
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { assessFit } from './scoring';
 import { loadCloudOpportunity, saveCloudOpportunity } from './opportunities';
 import { emptyOpportunity, type Opportunity } from '../types/opportunity';
 import { deriveWorkArrangement } from './workArrangement';
@@ -151,10 +150,6 @@ export function asOpportunity(vacancy: ImportedVacancy): Opportunity {
     externalSource: vacancy.provider,
     externalId: vacancy.external_id,
   };
-}
-
-export function assessVacancy(vacancy: ImportedVacancy) {
-  return assessFit(asOpportunity(vacancy));
 }
 
 export function vacancyIsStale(vacancy: ImportedVacancy): boolean {
