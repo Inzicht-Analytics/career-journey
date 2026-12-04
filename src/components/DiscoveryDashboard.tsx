@@ -175,7 +175,9 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     </div>
 
     {error && <p className="form-error" role="alert">{error}</p>}
-    {notice && <p className="discovery-notice" role="status">{notice}</p>}
+    <div role="status">
+      {notice && <p className="discovery-notice">{notice}</p>}
+    </div>
 
     <div className="section-heading discovery-heading">
       <div><div className="eyebrow">YOUR SOURCES</div><h2>Employer boards</h2></div>
