@@ -1,0 +1,11 @@
+diff --git a/src/components/DiscoveryDashboard.tsx b/src/components/DiscoveryDashboard.tsx
+--- a/src/components/DiscoveryDashboard.tsx
++++ b/src/components/DiscoveryDashboard.tsx
+@@ -177,4 +177,6 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSaved: (item: Opportunity) => void }) {
+     {error && <p className="form-error" role="alert">{error}</p>}
+-    {notice && <p className="discovery-notice" role="status">{notice}</p>}
++    <div role="status">
++      {notice && <p className="discovery-notice">{notice}</p>}
++    </div>
+
+     <div className="section-heading discovery-heading">
