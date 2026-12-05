@@ -2,6 +2,16 @@ name: DevPilot Career Journey pilot
 
 on:
   workflow_dispatch:
+    inputs:
+      proposal_base:
+        description: Full base commit from the patch export
+        type: string
+      proposal_sha256:
+        description: SHA-256 digest of the exported patch bytes
+        type: string
+      proposal_patch:
+        description: Exported patch bytes encoded as single-line base64
+        type: string
   pull_request:
     paths:
       - .github/workflows/devpilot-pilot.yml
@@ -20,6 +30,7 @@ jobs:
       base: ${{ steps.prepare.outputs.base }}
       tree: ${{ steps.prepare.outputs.tree }}
       patch_digest: ${{ steps.prepare.outputs.patch_digest }}
+      kind: ${{ steps.prepare.outputs.kind }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -28,8 +39,22 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      - id: fixture
+        if: github.event_name == 'pull_request'
+        name: Encode the checked-in patch for exported-input verification
+        run: |
+          patch=.github/devpilot/discovery-notice.patch
+          {
+            printf 'base=%s\n' "$(git rev-parse HEAD)"
+            printf 'digest=%s\n' "$(sha256sum "$patch" | cut -d ' ' -f 1)"
+            printf 'patch=%s\n' "$(base64 -w0 "$patch")"
+          } >> "$GITHUB_OUTPUT"
       - id: prepare
-        name: Stage the prepared patch
+        name: Stage the patch for verification
+        env:
+          PROPOSAL_BASE: ${{ inputs.proposal_base || steps.fixture.outputs.base }}
+          PROPOSAL_SHA256: ${{ inputs.proposal_sha256 || steps.fixture.outputs.digest }}
+          PROPOSAL_PATCH: ${{ inputs.proposal_patch || steps.fixture.outputs.patch }}
         run: bash .github/devpilot/prepare.sh
       - name: Verify sandbox controls and test the staged tree offline
         env:
@@ -51,6 +76,10 @@ jobs:
           persist-credentials: false
       - id: prepare
         name: Reconstruct the tested patch
+        env:
+          PROPOSAL_BASE: ${{ inputs.proposal_base }}
+          PROPOSAL_SHA256: ${{ inputs.proposal_sha256 }}
+          PROPOSAL_PATCH: ${{ inputs.proposal_patch }}
         run: bash .github/devpilot/prepare.sh
       - name: Publish the matching tree as a draft PR
         env:
@@ -58,7 +87,9 @@ jobs:
           TESTED_BASE: ${{ needs.verify.outputs.base }}
           TESTED_TREE: ${{ needs.verify.outputs.tree }}
           TESTED_PATCH: ${{ needs.verify.outputs.patch_digest }}
+          TESTED_KIND: ${{ needs.verify.outputs.kind }}
           STAGED_BASE: ${{ steps.prepare.outputs.base }}
           STAGED_TREE: ${{ steps.prepare.outputs.tree }}
           STAGED_PATCH: ${{ steps.prepare.outputs.patch_digest }}
+          STAGED_KIND: ${{ steps.prepare.outputs.kind }}
         run: bash .github/devpilot/publish.sh
