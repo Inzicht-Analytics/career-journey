@@ -1,9 +1,18 @@
 # Career Journey DevPilot pilot
 
-The workflow carries one prepared accessibility patch from verification to a
-draft pull request. Pull requests that change the pilot files exercise the
-verify job. After the workflow is on `main`, manually run **DevPilot Career
-Journey pilot** from `main` to enable the publishing job.
+The workflow carries a patch from verification to a draft pull request. Pull
+requests that change the pilot files exercise the exported-input path in the
+verify job using the checked-in accessibility patch. After the workflow is on
+`main`, manually run **DevPilot Career Journey pilot** from `main` to enable
+the publishing job.
+
+For a patch exported by DevPilot, supply `proposal_base` from the verified
+sandbox request's `commit_sha`, `proposal_sha256` from the export, and
+`proposal_patch` as `base64 -w0` of its exact patch bytes. The export must be no
+larger than 32 KiB and only edit the existing discovery component. The base
+must match `main` at dispatch. GitHub stores dispatch inputs, so send only
+patches intended for this public repository. A dispatch with all three inputs
+blank runs the original prepared patch while it still applies.
 
 - Verification uses a read-only GitHub token with checkout credential
   persistence disabled. It prepares the exact staged Git tree, installs locked
