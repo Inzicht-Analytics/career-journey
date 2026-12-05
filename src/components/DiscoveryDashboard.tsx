@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowUpRight, Check, ExternalLink, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
+import { assessFit } from '../lib/scoring';
+import { vacancyMatchesSearch } from '../lib/vacancySearch';
 import type { Opportunity } from '../types/opportunity';
 import {
-  addEmployerBoard, assessVacancy, loadEmployerBoards, loadImportedVacancies,
+  addEmployerBoard, asOpportunity, loadEmployerBoards, loadImportedVacancies,
   removeEmployerBoard, saveImportedVacancy, setBoardEnabled,
   setVacancyReviewStatus, syncEmployerBoards, vacancyIsStale,
   type BoardInput, type EmployerBoard, type ImportedVacancy, type ReviewStatus, type LeverInstance,
@@ -36,6 +38,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
   const [filter, setFilter] = useState<Filter>('new');
   const [search, setSearch] = useState('');
   const [threshold, setThreshold] = useState('0');
+  const [arrangement, setArrangement] = useState('all');
 
   useEffect(() => {
     let alive = true;
@@ -56,16 +59,16 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     return () => { alive = false; };
   }, [user.id, loadAttempt]);
 
-  const ranked = useMemo(() => vacancies
-    .map(job => ({ job, fit: assessVacancy(job), stale: vacancyIsStale(job) }))
-    .filter(({ job, fit }) => {
-      if (filter !== 'all' && job.review_status !== filter) return false;
-      if (fit.total < Number(threshold)) return false;
-      const term = search.trim().toLowerCase();
-      return !term || [job.title, job.employer_name, job.location ?? '', job.description ?? '']
-        .some(part => part.toLowerCase().includes(term));
-    }).sort((a, b) => b.fit.total - a.fit.total || b.job.retrieved_at.localeCompare(a.job.retrieved_at)),
-  [vacancies, search, filter, threshold]);
+  const assessed = useMemo(() => vacancies.map(job => {
+    const opportunity = asOpportunity(job);
+    return { job, fit: assessFit(opportunity), workArrangement: opportunity.workArrangement };
+  }).sort((a, b) => b.fit.total - a.fit.total || b.job.retrieved_at.localeCompare(a.job.retrieved_at)), [vacancies]);
+
+  const ranked = assessed.filter(({ job, fit, workArrangement }) =>
+    (filter === 'all' || job.review_status === filter)
+    && (arrangement === 'all' || workArrangement === arrangement)
+    && fit.total >= Number(threshold)
+    && vacancyMatchesSearch(job, search));
 
   const newCount = vacancies.filter(v => v.review_status === 'new').length;
   const enabledBoards = boards.filter(b => b.enabled).length;
@@ -208,11 +211,12 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
       <label className="search-field"><Search size={16}/><input aria-label="Search imported vacancies" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search imported job titles, employers, or keywords"/></label>
       <label className="discovery-select">Review status<select value={filter} onChange={e => setFilter(e.target.value as Filter)}><option value="new">New</option><option value="all">All</option><option value="saved">Saved</option><option value="dismissed">Dismissed</option></select></label>
       <label className="discovery-select">Minimum fit<select value={threshold} onChange={e => setThreshold(e.target.value)}><option value="0">Any score</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option></select></label>
+      <label className="discovery-select">Work arrangement<select value={arrangement} onChange={e => setArrangement(e.target.value)}><option value="all">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Unspecified</option></select></label>
     </div>
 
-    {ranked.length ? <div className="discovery-list">{ranked.map(({ job, fit, stale }) => <article className="vacancy-card" key={job.id}>
+    {ranked.length ? <div className="discovery-list">{ranked.map(({ job, fit, workArrangement }) => <article className="vacancy-card" key={job.id}>
       <div className="vacancy-titleline"><div><span className="opp-company">{job.employer_name}</span><h3>{job.title}</h3></div><div className="vacancy-score"><strong>{fit.total}<small>/100</small></strong><span>Indicative fit</span></div></div>
-      <div className="opp-meta"><span>{job.location || 'Location not specified'}</span><span>{job.provider === 'greenhouse' ? 'Greenhouse' : 'Lever'}</span><span>Checked {dateLabel(job.retrieved_at)}</span>{stale && <span className="stale-label">Stale — verify posting</span>}</div>
+      <div className="opp-meta"><span>{job.location || 'Location not specified'}</span><span>{job.provider === 'greenhouse' ? 'Greenhouse' : 'Lever'}</span><span>Checked {dateLabel(job.retrieved_at)}</span><span>{workArrangement === 'unknown' ? 'Arrangement unspecified' : workArrangement}</span>{vacancyIsStale(job) && <span className="stale-label">Stale — verify posting</span>}</div>
       <p className="vacancy-summary">{job.description ? job.description.slice(0, 290) + (job.description.length > 290 ? '…' : '') : 'Description not supplied by the board. Read the full job advert for requirements.'}</p>
       <p className="vacancy-context">{fit.summary} Salary and South African hiring eligibility must be confirmed with the employer.</p>
       <div className="vacancy-actions">
@@ -227,7 +231,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
         <div className="assessment-body">{fit.dimensions.map(d => <div className="assessment-line" key={d.key}><div><strong>{d.label} ({d.weight}%)</strong><small>{d.evidence.join(' · ')}</small>{d.caveat && <small className="caveat">{d.caveat}</small>}</div><b>{d.score}<small>/100</small></b></div>)}
         {fit.flags.length > 0 && <div className="flag-list"><strong>Check before applying</strong>{fit.flags.map(flag => <span key={flag}>• {flag}</span>)}</div>}</div>
       </details>
-    </article>)}</div> : <div className="discovery-empty"><strong>{vacancies.length ? 'No listings match these filters' : 'No imported vacancies yet'}</strong><p>{vacancies.length ? 'Try changing your search, status or minimum fit.' : 'Add an employer board above and select Refresh listings. Source data must be available from the employer’s public board API.'}</p></div>}
+    </article>)}</div> : <div className="discovery-empty"><strong>{vacancies.length ? 'No listings match these filters' : 'No imported vacancies yet'}</strong><p>{vacancies.length ? 'Try changing your search, review status, minimum fit or work arrangement.' : 'Add an employer board above and select Refresh listings. Source data must be available from the employer’s public board API.'}</p></div>}
     <p className="discovery-footnote">Imported listings are public employer-board data, not job applications. Scores depend on the wording available and may miss important requirements. Always confirm the advert is current, the role can hire in South Africa, whether it is truly remote, and salary in comparable units before applying.</p>
   </section>;
 }

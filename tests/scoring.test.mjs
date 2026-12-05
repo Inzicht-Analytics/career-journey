@@ -150,3 +150,69 @@ test('explicit remote and hybrid classifications stay authoritative', () => {
     assert.match(market.evidence[0], arrangement === 'remote' ? /Remote work indicated/ : /Hybrid work indicated/);
   }
 });
+
+test('target role titles outrank generic analyst titles with identical duties', () => {
+  const generic = assessFit({ ...base, title: 'Senior Business Analyst' });
+  const genericRole = generic.dimensions.find(d => d.key === 'role');
+  for (const title of [
+    'Senior Technical Business Analyst',
+    'Senior Technical BA',
+    'Senior Business Analyst (Technical)',
+    'Senior Business Systems Analyst',
+    'Senior IT Business Analyst',
+    'Senior Technical Product Analyst',
+  ]) {
+    const result = assessFit({ ...base, title });
+    const role = result.dimensions.find(d => d.key === 'role');
+    assert.ok(role.score > genericRole.score, title);
+    assert.match(role.evidence[0], /target role family/);
+  }
+});
+
+test('explicit Salesforce platform roles retain the specialist penalty with target-like titles', () => {
+  const specialist = assessFit({ ...base, title: 'Senior Salesforce Technical Business Analyst' });
+  const role = specialist.dimensions.find(d => d.key === 'role');
+  assert.ok(role.score <= 40);
+  assert.match(role.caveat, /Salesforce-specific/);
+});
+
+test('contract and permanent roles with the same vacancy details score equally', () => {
+  assert.deepEqual(assessFit({ ...base, employmentType: 'contract' }), assessFit(base));
+});
+
+test('short target titles carry role evidence when the advert has no duties', () => {
+  const target = assessFit({ ...base, title: 'Principal Technical BA', description: '' });
+  const generic = assessFit({ ...base, title: 'Principal Analyst', description: '' });
+  assert.equal(target.dimensions[0].score, 90);
+  assert.equal(generic.dimensions[0].score, 30);
+  assert.match(target.dimensions[0].evidence[1], /Limited role-specific language/);
+});
+
+test('Business Analyst - Salesforce is treated as a platform specialist', () => {
+  const result = assessFit({ ...base, title: 'Lead Business Analyst - Salesforce' });
+  assert.ok(result.flags.some(flag => flag.includes('Salesforce-specialist')));
+});
+
+test('salary outside the preferred band reduces salary alignment without excluding the role', () => {
+  for (const [salaryMin, expected] of [[35000, 50], [100000, 75]]) {
+    const result = assessFit({ ...base, salaryMin, salaryMax: null });
+    assert.equal(result.dimensions.find(d => d.key === 'salary').score, expected);
+    assert.ok(result.total > 0);
+  }
+});
+
+test('unknown details and unsupported ZAR salary periods are reported for review', () => {
+  const result = assessFit({
+    ...base,
+    title: 'Analyst',
+    location: '',
+    description: '',
+    industry: '',
+    seniority: '',
+    employmentType: 'unknown',
+    workArrangement: 'unknown',
+    salaryPeriod: 'hour',
+  });
+  assert.equal(result.dimensions.find(d => d.key === 'salary').score, 50);
+  assert.ok(result.flags.some(flag => flag.includes('Employment type is not specified')));
+});

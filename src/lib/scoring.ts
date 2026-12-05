@@ -26,6 +26,8 @@ export interface FitAssessment {
 }
 
 const roleTerms = ['business analyst', 'technical analyst', 'business systems', 'systems analyst', 'technical product', 'requirements', 'functional specification', 'process analysis', 'stakeholder'];
+const targetRoleTitle = /\b(?:technical business analyst|technical ba|business systems analyst|systems integration analyst|it business analyst|technical product analyst|business analyst\s*\(?technical\)?|business analyst\s*[-–—:]\s*technical)\b/i;
+const salesforceRoleTitle = /\bsalesforce\b.*\b(?:business analyst|ba|functional consultant|functional analyst|administrator|consultant)\b/i;
 const technicalTerms = ['api', 'rest', 'json', 'xml', 'sql', 'postgres', 'integration', 'postman', 'jira', 'agile', 'gherkin', 'uat', 'testing', 'technical specification', 'data mapping', 'crm'];
 const industryTerms = ['fintech', 'wealth', 'financial services', 'banking', 'payments', 'saas', 'crm', 'investment', 'insurance'];
 const southAfricaTerms = ['south africa', 'south african', 'za-based', 'africa', 'worldwide', 'global', 'anywhere', 'emea', 'europe', 'united kingdom', 'uk'];
@@ -55,20 +57,21 @@ export function assessFit(job: Opportunity): FitAssessment {
   const roleHits = matches(text, roleTerms);
   const techHits = matches(text, technicalTerms);
   const industryHits = matches(text, industryTerms);
-  // A Salesforce-specialist BA title is not interchangeable with a general Technical BA.
-  // Judge role specialism using the title only: a passing Salesforce mention in the
-  // description must not downgrade a genuine technical / systems BA role.
-  const salesforceSpecialistTitle = /\bsalesforce\b/i.test(job.title)
-    && /\b(?:business analyst|ba|functional consultant|functional analyst|administrator|consultant)\b/i.test(job.title)
-    && !/\b(?:technical business analyst|technical ba|business systems analyst|systems integration analyst|business analyst\s*\(?technical\)?|business analyst\s*[-–—:]\s*technical)\b/i.test(job.title);
+  const targetTitle = targetRoleTitle.test(job.title);
+  const salesforceSpecialistTitle = salesforceRoleTitle.test(job.title)
+    || (!targetTitle && /\b(?:business analyst|ba|functional consultant|functional analyst|administrator|consultant)\b.*\bsalesforce\b/i.test(job.title));
   const dimensions: ScoreDimension[] = [];
 
-  const roleScore = ratioScore(roleHits.length, 5, 30);
+  const responsibilityScore = ratioScore(roleHits.length, 5, 30);
+  const roleScore = targetTitle ? Math.max(responsibilityScore, 90) : Math.min(responsibilityScore, 85);
+  const roleEvidence = roleHits.length ? roleHits : ['Limited role-specific language found; review the responsibilities manually.'];
   const technicalScore = ratioScore(techHits.length, 7, 25);
   dimensions.push({
     key: 'role', label: 'Responsibilities & role alignment', weight: 20,
     score: salesforceSpecialistTitle ? Math.min(roleScore, 40) : roleScore,
-    evidence: roleHits.length ? roleHits : ['Limited role-specific language found; review the responsibilities manually.'],
+    evidence: targetTitle && !salesforceSpecialistTitle
+      ? ['Title matches a target role family.', ...roleEvidence]
+      : roleEvidence,
     caveat: salesforceSpecialistTitle
       ? 'Salesforce-specific Business Analyst role: platform-focused requirements are not equivalent to general Technical BA responsibilities.'
       : undefined,
