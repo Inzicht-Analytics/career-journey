@@ -11,6 +11,8 @@ try {
   const now = new Date().toISOString();
   const board = { id: 'board-1', employer_name: 'Synthetic Systems', provider: 'greenhouse', board_token: 'synthetic', enabled: true };
   let synced = false;
+  let boardEnabled = false;
+  let failInitialLoad = true;
   let rows = [];
   const vacancy = {
     id: 'vacancy-1', employer_name: board.employer_name, title: 'Lead Technical BA',
@@ -33,11 +35,20 @@ try {
       return respond({ total: 2, boards: [{ employer: board.employer_name, count: 2 }, { employer: 'Unavailable board', count: 0, error: 'fixture failure' }] });
     }
     assert.equal(url.searchParams.get('user_id') ?? 'eq.' + request.postDataJSON()?.user_id, 'eq.' + userId);
-    if (url.pathname === '/rest/v1/employer_boards') return respond([board]);
+    if (url.pathname === '/rest/v1/employer_boards') {
+      if (method === 'PATCH') {
+        boardEnabled = request.postDataJSON().enabled;
+        return route.fulfill({ status: 204 });
+      }
+      return respond([{ ...board, enabled: boardEnabled }]);
+    }
     if (url.pathname === '/rest/v1/imported_vacancies') {
       if (method === 'PATCH') {
         vacancy.review_status = request.postDataJSON().review_status;
         return route.fulfill({ status: 204 });
+      }
+      if (failInitialLoad) {
+        return route.fulfill({ status: 400, json: { message: 'Synthetic load failure' } });
       }
       return respond(synced ? [vacancy, onsite] : []);
     }
@@ -63,8 +74,18 @@ try {
   }, { fixtureHost, userId });
   await page.goto(origin.href);
   await page.getByRole('button', { name: 'Discover jobs', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Refresh listings' }).click();
+  await page.getByRole('heading', { name: "Couldn't load job discovery" }).waitFor();
+  failInitialLoad = false;
+  await page.getByRole('button', { name: 'Try loading again' }).click();
+  const refresh = page.getByRole('button', { name: 'Refresh listings' });
+  await refresh.waitFor();
+  assert.equal(await refresh.isDisabled(), true);
+  await page.getByRole('checkbox', { name: 'Enabled' }).click();
+  await refresh.click();
   await page.getByRole('status').getByText(/Unavailable board/).waitFor();
+  await page.getByRole('heading', { name: 'Lead Technical BA' }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'On-site Analyst' }).count(), 0);
+  await page.getByRole('combobox').filter({ has: page.getByRole('option', { name: 'Technical BA matches' }) }).selectOption('all');
   await page.getByRole('heading', { name: 'On-site Analyst' }).waitFor();
   await page.getByLabel('Work arrangement').selectOption('remote');
   assert.equal(await page.getByRole('heading', { name: 'On-site Analyst' }).count(), 0);
