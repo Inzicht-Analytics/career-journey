@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowUpRight, Check, ExternalLink, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
-import { assessFit, matchesTechnicalBusinessAnalysis } from '../lib/scoring';
-import { vacancyMatchesSearch } from '../lib/vacancySearch';
+import { assessFit } from '../lib/scoring';
+import { vacancyMatchesSearch, vacancyMatchesTargetRole } from '../lib/vacancySearch';
 import type { Opportunity } from '../types/opportunity';
 import {
   addEmployerBoard, asOpportunity, loadEmployerBoards, loadImportedVacancies,
@@ -35,7 +35,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
   const [notice, setNotice] = useState('');
   const [showBoardForm, setShowBoardForm] = useState(false);
   const [boardForm, setBoardForm] = useState<BoardInput>(emptyBoard);
-  const [technicalBaOnly, setTechnicalBaOnly] = useState(true);
+  const [targetRolesOnly, setTargetRolesOnly] = useState(true);
   const [filter, setFilter] = useState<Filter>('new');
   const [search, setSearch] = useState('');
   const [threshold, setThreshold] = useState('0');
@@ -66,7 +66,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
   }).sort((a, b) => b.fit.total - a.fit.total || b.job.retrieved_at.localeCompare(a.job.retrieved_at)), [vacancies]);
 
   const ranked = assessed.filter(({ job, fit, workArrangement }) =>
-    (!technicalBaOnly || matchesTechnicalBusinessAnalysis(job.title, job.description))
+    (!targetRolesOnly || vacancyMatchesTargetRole(job.title))
     && (filter === 'all' || job.review_status === filter)
     && (arrangement === 'all' || workArrangement === arrangement)
     && fit.total >= Number(threshold)
@@ -211,7 +211,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     </div>
     <div className="discovery-toolbar">
       <label className="search-field"><Search size={16}/><input aria-label="Search imported vacancies" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search imported job titles, employers, or keywords"/></label>
-      <label className="discovery-select">Role<select value={technicalBaOnly ? 'technical-ba' : 'all'} onChange={e => setTechnicalBaOnly(e.target.value === 'technical-ba')}><option value="technical-ba">Technical BA matches</option><option value="all">All roles</option></select></label>
+      <label className="discovery-select">Role<select value={targetRolesOnly ? 'target' : 'all'} onChange={e => setTargetRolesOnly(e.target.value === 'target')}><option value="target">Target job titles</option><option value="all">All roles</option></select></label>
       <label className="discovery-select">Review status<select value={filter} onChange={e => setFilter(e.target.value as Filter)}><option value="new">New</option><option value="all">All</option><option value="saved">Saved</option><option value="dismissed">Dismissed</option></select></label>
       <label className="discovery-select">Minimum fit<select value={threshold} onChange={e => setThreshold(e.target.value)}><option value="0">Any score</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option></select></label>
       <label className="discovery-select">Work arrangement<select value={arrangement} onChange={e => setArrangement(e.target.value)}><option value="all">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Unspecified</option></select></label>

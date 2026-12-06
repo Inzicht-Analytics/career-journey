@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assessFit, matchesTechnicalBusinessAnalysis } from '../src/lib/scoring.ts';
+import { assessFit } from '../src/lib/scoring.ts';
 
 const base = {
   id: 'test-1',
@@ -215,15 +215,4 @@ test('unknown details and unsupported ZAR salary periods are reported for review
   });
   assert.equal(result.dimensions.find(d => d.key === 'salary').score, 50);
   assert.ok(result.flags.some(flag => flag.includes('Employment type is not specified')));
-});
-
-test('Technical BA discovery requires a target title or adjacent title with relevant evidence', () => {
-  const evidence = 'Gather requirements, write user stories, and map data for API integrations.';
-  assert.equal(matchesTechnicalBusinessAnalysis('Senior Technical Business Analyst', null), true);
-  assert.equal(matchesTechnicalBusinessAnalysis('Business Systems Analyst', null), true);
-  assert.equal(matchesTechnicalBusinessAnalysis('Senior Business Analyst', evidence), true);
-  assert.equal(matchesTechnicalBusinessAnalysis('Business Analyst', 'Gather business requirements for operations.'), false);
-  assert.equal(matchesTechnicalBusinessAnalysis('Technical Analyst', 'Maintain REST APIs and troubleshoot SQL.'), false);
-  assert.equal(matchesTechnicalBusinessAnalysis('Backend Engineer', evidence), false);
-  assert.equal(matchesTechnicalBusinessAnalysis('Salesforce Business Analyst', evidence), false);
 });

@@ -20,7 +20,7 @@ try {
     description: 'Own SQL mapping and APIs.', canonical_url: 'https://example.invalid/role-1',
     retrieved_at: now, review_status: 'new',
   };
-  const onsite = { ...vacancy, id: 'vacancy-2', title: 'On-site Analyst', external_id: 'role-2', workplace_type: 'onsite' };
+  const onsite = { ...vacancy, id: 'vacancy-2', title: 'On-site Analyst', description: 'Business Analyst and Product Owner experience, requirements and APIs.', external_id: 'role-2', workplace_type: 'onsite' };
   const failures = [];
   page.on('pageerror', error => failures.push(error.message));
   await context.route('**/*', async route => {
@@ -85,7 +85,7 @@ try {
   await page.getByRole('status').getByText(/Unavailable board/).waitFor();
   await page.getByRole('heading', { name: 'Lead Technical BA' }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'On-site Analyst' }).count(), 0);
-  await page.getByRole('combobox').filter({ has: page.getByRole('option', { name: 'Technical BA matches' }) }).selectOption('all');
+  await page.getByRole('combobox').filter({ has: page.getByRole('option', { name: 'Target job titles' }) }).selectOption('all');
   await page.getByRole('heading', { name: 'On-site Analyst' }).waitFor();
   await page.getByLabel('Work arrangement').selectOption('remote');
   assert.equal(await page.getByRole('heading', { name: 'On-site Analyst' }).count(), 0);
