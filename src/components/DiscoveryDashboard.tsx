@@ -186,6 +186,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
         <button className="button button-quiet" aria-expanded={showBoardForm} onClick={() => { setShowBoardForm(v => !v); setError(''); }} disabled={Boolean(busy)}>{showBoardForm ? <X size={15}/> : <Plus size={15}/>} {showBoardForm ? 'Cancel' : 'Add employer board'}</button>
         <button className="button button-primary" onClick={() => void refresh()} disabled={Boolean(busy) || enabledBoards === 0}><RefreshCw size={15}/> {busy === 'refresh' ? 'Refreshing…' : 'Refresh listings'}</button>
       </div>
+      {enabledBoards === 0 && <p className="board-hint" role="alert" style={{color: '#b45252', marginTop: '0.25em', fontSize: '0.9em'}}>Add or enable an employer board before refreshing listings.</p>}
     </div>
     {showBoardForm && <form className="board-form" onSubmit={addBoard}>
       <p>Use the board token or site slug from an employer's <strong>official</strong> Greenhouse or Lever careers page. Do not paste an entire URL.</p>
