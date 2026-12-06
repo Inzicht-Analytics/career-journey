@@ -183,7 +183,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     <div className="section-heading discovery-heading">
       <div><div className="eyebrow">YOUR SOURCES</div><h2>Employer boards</h2></div>
       <div className="discovery-actions">
-        <button className="button button-quiet" onClick={() => { setShowBoardForm(v => !v); setError(''); }} disabled={Boolean(busy)}>{showBoardForm ? <X size={15}/> : <Plus size={15}/>} {showBoardForm ? 'Cancel' : 'Add employer board'}</button>
+        <button className="button button-quiet" aria-expanded={showBoardForm} onClick={() => { setShowBoardForm(v => !v); setError(''); }} disabled={Boolean(busy)}>{showBoardForm ? <X size={15}/> : <Plus size={15}/>} {showBoardForm ? 'Cancel' : 'Add employer board'}</button>
         <button className="button button-primary" onClick={() => void refresh()} disabled={Boolean(busy) || enabledBoards === 0}><RefreshCw size={15}/> {busy === 'refresh' ? 'Refreshing…' : 'Refresh listings'}</button>
       </div>
     </div>
