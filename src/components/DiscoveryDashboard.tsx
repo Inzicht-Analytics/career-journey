@@ -217,9 +217,13 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
       <label className="discovery-select">Work arrangement<select value={arrangement} onChange={e => setArrangement(e.target.value)}><option value="all">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Unspecified</option></select></label>
     </div>
 
-    <nav className="vacancy-actions" aria-label="Live job searches">
-      <a className="text-button" href="https://www.pnet.co.za/jobs/business-analyst" target="_blank" rel="noopener noreferrer">Business Analyst jobs on Pnet <ExternalLink size={14}/></a>
-      <a className="text-button" href="https://www.pnet.co.za/jobs/product-owner/in-south-africa" target="_blank" rel="noopener noreferrer">Product Owner jobs on Pnet <ExternalLink size={14}/></a>
+    <nav className="discovery-job-searches" aria-label="Live job searches">
+      <a className="text-button" href="https://www.pnet.co.za/jobs/business-analyst" target="_blank" rel="noopener noreferrer">Pnet · Business Analyst <ExternalLink size={14}/></a>
+      <a className="text-button" href="https://www.pnet.co.za/jobs/product-owner/in-south-africa" target="_blank" rel="noopener noreferrer">Pnet · Product Owner <ExternalLink size={14}/></a>
+      <a className="text-button" href="https://www.adzuna.co.za/business-analyst" target="_blank" rel="noopener noreferrer">Adzuna <ExternalLink size={14}/></a>
+      <a className="text-button" href="https://www.careers24.com/jobs/lc-south-africa/kw-business-analyst/" target="_blank" rel="noopener noreferrer">Careers24 <ExternalLink size={14}/></a>
+      <a className="text-button" href="https://www.careerjunction.co.za/" target="_blank" rel="noopener noreferrer">CareerJunction <ExternalLink size={14}/></a>
+      <a className="text-button" href="https://za.indeed.com/jobs?q=business+analyst" target="_blank" rel="noopener noreferrer">Indeed <ExternalLink size={14}/></a>
     </nav>
 
     {ranked.length ? <div className="discovery-list">{ranked.map(({ job, fit, workArrangement }) => <article className="vacancy-card" key={job.id}>
