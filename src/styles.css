@@ -84,6 +84,7 @@
 .vacancy-score span{font-size:9px;white-space:nowrap}
 .vacancy-summary{font-size:12px;line-height:1.75;color:#68786a;margin:16px 0 5px;overflow-wrap:anywhere}
 .vacancy-context{font-size:11px;line-height:1.6;color:#8b8872;margin:6px 0 14px}
+.discovery-job-searches{display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:16px}
 .vacancy-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .vacancy-actions .text-button{text-decoration:none;margin-right:auto}
 .vacancy-actions .button{padding:9px 11px}
