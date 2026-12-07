@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowUpRight, Check, ExternalLink, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
-import { assessFit } from '../lib/scoring';
+import { assessFit, matchesTechnicalBusinessAnalysis } from '../lib/scoring';
 import { vacancyMatchesSearch } from '../lib/vacancySearch';
 import type { Opportunity } from '../types/opportunity';
 import {
@@ -35,6 +35,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
   const [notice, setNotice] = useState('');
   const [showBoardForm, setShowBoardForm] = useState(false);
   const [boardForm, setBoardForm] = useState<BoardInput>(emptyBoard);
+  const [technicalBaOnly, setTechnicalBaOnly] = useState(true);
   const [filter, setFilter] = useState<Filter>('new');
   const [search, setSearch] = useState('');
   const [threshold, setThreshold] = useState('0');
@@ -65,7 +66,8 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
   }).sort((a, b) => b.fit.total - a.fit.total || b.job.retrieved_at.localeCompare(a.job.retrieved_at)), [vacancies]);
 
   const ranked = assessed.filter(({ job, fit, workArrangement }) =>
-    (filter === 'all' || job.review_status === filter)
+    (!technicalBaOnly || matchesTechnicalBusinessAnalysis(job.title, job.description))
+    && (filter === 'all' || job.review_status === filter)
     && (arrangement === 'all' || workArrangement === arrangement)
     && fit.total >= Number(threshold)
     && vacancyMatchesSearch(job, search));
@@ -209,6 +211,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
     </div>
     <div className="discovery-toolbar">
       <label className="search-field"><Search size={16}/><input aria-label="Search imported vacancies" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search imported job titles, employers, or keywords"/></label>
+      <label className="discovery-select">Role<select value={technicalBaOnly ? 'technical-ba' : 'all'} onChange={e => setTechnicalBaOnly(e.target.value === 'technical-ba')}><option value="technical-ba">Technical BA matches</option><option value="all">All roles</option></select></label>
       <label className="discovery-select">Review status<select value={filter} onChange={e => setFilter(e.target.value as Filter)}><option value="new">New</option><option value="all">All</option><option value="saved">Saved</option><option value="dismissed">Dismissed</option></select></label>
       <label className="discovery-select">Minimum fit<select value={threshold} onChange={e => setThreshold(e.target.value)}><option value="0">Any score</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option></select></label>
       <label className="discovery-select">Work arrangement<select value={arrangement} onChange={e => setArrangement(e.target.value)}><option value="all">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Unspecified</option></select></label>
@@ -231,7 +234,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
         <div className="assessment-body">{fit.dimensions.map(d => <div className="assessment-line" key={d.key}><div><strong>{d.label} ({d.weight}%)</strong><small>{d.evidence.join(' · ')}</small>{d.caveat && <small className="caveat">{d.caveat}</small>}</div><b>{d.score}<small>/100</small></b></div>)}
         {fit.flags.length > 0 && <div className="flag-list"><strong>Check before applying</strong>{fit.flags.map(flag => <span key={flag}>• {flag}</span>)}</div>}</div>
       </details>
-    </article>)}</div> : <div className="discovery-empty"><strong>{vacancies.length ? 'No listings match these filters' : 'No imported vacancies yet'}</strong><p>{vacancies.length ? 'Try changing your search, review status, minimum fit or work arrangement.' : 'Add an employer board above and select Refresh listings. Source data must be available from the employer’s public board API.'}</p></div>}
+    </article>)}</div> : <div className="discovery-empty"><strong>{vacancies.length ? 'No listings match these filters' : 'No imported vacancies yet'}</strong><p>{vacancies.length ? 'Choose All roles to browse every imported role, or adjust the other filters.' : 'Add an employer board above and select Refresh listings. Source data must be available from the employer’s public board API.'}</p></div>}
     <p className="discovery-footnote">Imported listings are public employer-board data, not job applications. Scores depend on the wording available and may miss important requirements. Always confirm the advert is current, the role can hire in South Africa, whether it is truly remote, and salary in comparable units before applying.</p>
   </section>;
 }
