@@ -52,30 +52,14 @@ function monthlyZar(value: number, currency: string, period: string): number | n
   return null;
 }
 
-function isSalesforceSpecialist(title: string, targetTitle: boolean): boolean {
-  return salesforceRoleTitle.test(title)
-    || (!targetTitle && /\b(?:business analyst|ba|functional consultant|functional analyst|administrator|consultant)\b.*\bsalesforce\b/i.test(title));
-}
-
-export function matchesTechnicalBusinessAnalysis(title: string, description: string | null): boolean {
-  const targetTitle = targetRoleTitle.test(title);
-  if (isSalesforceSpecialist(title, targetTitle)) return false;
-  if (targetTitle) return true;
-
-  const adjacentTitle = /\b(?:business analyst|systems analyst|technical analyst|functional analyst|integration analyst)\b/i;
-  const analysisEvidence = /\b(?:requirements gathering|gather(?:ing|s)? requirements|elicit(?:ing|s)? requirements|business requirements|functional specifications?|process mapping|data mapping|user stories)\b/i;
-  const technicalEvidence = /\b(?:apis?|rest|sql|integrations?|technical specifications?)\b/i;
-  const text = description ?? '';
-  return adjacentTitle.test(title) && analysisEvidence.test(text) && technicalEvidence.test(text);
-}
-
 export function assessFit(job: Opportunity): FitAssessment {
   const text = [job.title, job.description, job.industry, job.seniority].join(' ').toLowerCase();
   const roleHits = matches(text, roleTerms);
   const techHits = matches(text, technicalTerms);
   const industryHits = matches(text, industryTerms);
   const targetTitle = targetRoleTitle.test(job.title);
-  const salesforceSpecialistTitle = isSalesforceSpecialist(job.title, targetTitle);
+  const salesforceSpecialistTitle = salesforceRoleTitle.test(job.title)
+    || (!targetTitle && /\b(?:business analyst|ba|functional consultant|functional analyst|administrator|consultant)\b.*\bsalesforce\b/i.test(job.title));
   const dimensions: ScoreDimension[] = [];
 
   const responsibilityScore = ratioScore(roleHits.length, 5, 30);
