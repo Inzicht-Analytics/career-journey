@@ -217,6 +217,11 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
       <label className="discovery-select">Work arrangement<select value={arrangement} onChange={e => setArrangement(e.target.value)}><option value="all">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option><option value="unknown">Unspecified</option></select></label>
     </div>
 
+    <nav className="vacancy-actions" aria-label="Live job searches">
+      <a className="text-button" href="https://www.pnet.co.za/jobs/business-analyst" target="_blank" rel="noopener noreferrer">Business Analyst jobs on Pnet <ExternalLink size={14}/></a>
+      <a className="text-button" href="https://www.pnet.co.za/jobs/product-owner/in-south-africa" target="_blank" rel="noopener noreferrer">Product Owner jobs on Pnet <ExternalLink size={14}/></a>
+    </nav>
+
     {ranked.length ? <div className="discovery-list">{ranked.map(({ job, fit, workArrangement }) => <article className="vacancy-card" key={job.id}>
       <div className="vacancy-titleline"><div><span className="opp-company">{job.employer_name}</span><h3>{job.title}</h3></div><div className="vacancy-score"><strong>{fit.total}<small>/100</small></strong><span>Indicative fit</span></div></div>
       <div className="opp-meta"><span>{job.location || 'Location not specified'}</span><span>{job.provider === 'greenhouse' ? 'Greenhouse' : 'Lever'}</span><span>Checked {dateLabel(job.retrieved_at)}</span><span>{workArrangement === 'unknown' ? 'Arrangement unspecified' : workArrangement}</span>{vacancyIsStale(job) && <span className="stale-label">Stale — verify posting</span>}</div>
@@ -234,7 +239,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
         <div className="assessment-body">{fit.dimensions.map(d => <div className="assessment-line" key={d.key}><div><strong>{d.label} ({d.weight}%)</strong><small>{d.evidence.join(' · ')}</small>{d.caveat && <small className="caveat">{d.caveat}</small>}</div><b>{d.score}<small>/100</small></b></div>)}
         {fit.flags.length > 0 && <div className="flag-list"><strong>Check before applying</strong>{fit.flags.map(flag => <span key={flag}>• {flag}</span>)}</div>}</div>
       </details>
-    </article>)}</div> : <div className="discovery-empty"><strong>{vacancies.length ? 'No listings match these filters' : 'No imported vacancies yet'}</strong><p>{vacancies.length ? 'Choose All roles to browse every imported role, or adjust the other filters.' : 'Add an employer board above and select Refresh listings. Source data must be available from the employer’s public board API.'}</p></div>}
+    </article>)}</div> : <div className="discovery-empty"><strong>{vacancies.length ? 'No listings match these filters' : 'No imported vacancies yet'}</strong><p>{vacancies.length ? 'Try a live job search above or choose All roles to see more of your imported listings.' : 'Add an employer board above and select Refresh listings. Source data must be available from the employer’s public board API.'}</p></div>}
     <p className="discovery-footnote">Imported listings are public employer-board data, not job applications. Scores depend on the wording available and may miss important requirements. Always confirm the advert is current, the role can hire in South Africa, whether it is truly remote, and salary in comparable units before applying.</p>
   </section>;
 }
