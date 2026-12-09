@@ -15,6 +15,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, timezoneId: 'Africa/Johannesburg' });
   const page = await context.newPage();
   const rows = new Map();
+  const documents = new Map();
   let rejectNextStatus = false;
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -28,6 +29,24 @@ try {
     const id = url.searchParams.get('id')?.slice(3);
     const verb = request.method();
     const respond = (json, status = 200) => route.fulfill({ status, json });
+    if (url.pathname === '/rest/v1/application_drafts') {
+      if (verb === 'GET') {
+        assert.equal(url.searchParams.get('user_id'), 'eq.' + userId);
+        return respond([...documents.values()]);
+      }
+      const body = request.postDataJSON();
+      if (verb === 'POST') {
+        assert.equal(body.user_id, userId);
+        documents.set(body.document_key, body);
+      } else {
+        assert.equal(verb, 'PATCH');
+        const key = url.searchParams.get('document_key').slice(3);
+        const previous = documents.get(key);
+        assert.equal(url.searchParams.get('revision'), 'eq.' + previous.revision);
+        documents.set(key, { ...previous, ...body });
+      }
+      return respond({ revision: body.revision });
+    }
     if (url.pathname !== '/rest/v1/opportunities') {
       throw new Error('Unexpected fixture request: ' + url.pathname);
     }
@@ -88,6 +107,23 @@ try {
   await page.getByRole('button', { name: 'View follow-ups' }).click();
   await page.getByText('Follow-up overdue', { exact: false }).waitFor();
   assert.equal([...rows.values()][0].follow_up_at, '2026-12-01T13:30:00.000Z');
+
+  await page.getByRole('button', { name: 'Tailor CV & cover letter' }).click();
+  const editor = page.getByRole('dialog', { name: 'Application drafts' });
+  await editor.getByLabel('Master CV').fill('Example Candidate\nExperience\nOwned SQL mapping and API requirements for a client.');
+  await editor.getByRole('button', { name: 'Save master CV' }).click();
+  await editor.getByText('Master CV saved to your account.').waitFor();
+  await editor.getByRole('button', { name: 'Suggest examples from my CV' }).click();
+  await editor.getByRole('button', { name: 'Create drafts' }).click();
+  await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('An edited fixture letter.');
+  await editor.getByRole('button', { name: 'Save both drafts' }).click();
+  await editor.getByText('Both drafts saved to this vacancy.').waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'Tailor CV & cover letter' }).first().click();
+  await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).waitFor();
+  assert.equal(await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).inputValue(), 'An edited fixture letter.');
+  await editor.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'View follow-ups' }).click();
 
   const status = page.getByRole('combobox', { name: 'Application status' });
   rejectNextStatus = true;
