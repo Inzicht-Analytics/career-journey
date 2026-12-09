@@ -1,3 +1,4 @@
+import ApplicationDrafts from './ApplicationDrafts';
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowUpRight, Check, ExternalLink, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
@@ -235,6 +236,7 @@ export default function DiscoveryDashboard({ user, onSaved }: { user: User; onSa
       <p className="vacancy-summary">{job.description ? job.description.slice(0, 290) + (job.description.length > 290 ? '…' : '') : 'Description not supplied by the board. Read the full job advert for requirements.'}</p>
       <p className="vacancy-context">{fit.summary} Salary and South African hiring eligibility must be confirmed with the employer.</p>
       <div className="vacancy-actions">
+        <ApplicationDrafts title={job.title} company={job.employer_name} description={job.description ?? ''} />
         {safeHttps(job.canonical_url) && <a className="text-button" href={safeHttps(job.canonical_url)!} target="_blank" rel="noopener noreferrer">Original advert <ExternalLink size={14}/></a>}
         {job.review_status === 'saved' && <span className="vacancy-saved"><Check size={14}/> Previously saved</span>}
         <button className="button button-primary" disabled={Boolean(busy)} onClick={() => void saveJob(job)}><Plus size={14}/> {busy === 'job-' + job.id ? 'Saving…' : job.review_status === 'saved' ? 'Verify / save again' : 'Save to opportunities'}</button>
