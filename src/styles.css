@@ -142,3 +142,11 @@
 /* Native modal dialog: showModal keeps the background inert and traps keyboard focus. */
 dialog.modal-backdrop { margin: 0; width: 100%; max-width: none; height: 100%; max-height: none; border: 0; color: inherit; }
 dialog.modal-backdrop::backdrop { background: rgba(38, 53, 46, .4); }
+
+.application-drafts { width: min(42rem, 94vw); max-height: 88vh; box-sizing: border-box; padding: 1.5rem; border: 1px solid #d5dacf; border-radius: 1rem; color: #25362e; background: #fff; }
+.application-drafts::backdrop { background: rgb(20 35 29 / 55%); }
+.application-drafts label { display: grid; gap: .4rem; margin: 1rem 0 .6rem; font-weight: 600; }
+.application-drafts textarea, .application-drafts input { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; padding: .65rem; border: 1px solid #a6b3ab; border-radius: .4rem; }
+.application-drafts textarea { resize: vertical; }
+.application-drafts .draft-close { float: right; }
+.draft-description { white-space: pre-line; }
