@@ -14,5 +14,11 @@ const targetRoleTitle = /^(?:(?:senior|sr|junior|jr|lead|principal|associate|mid
 
 export function vacancyMatchesTargetRole(title: string): boolean {
   const normalized = title.replace(/[.]/g, '').replace(/[-–—]/g, ' ').trim().replace(/\s+/g, ' ');
-  return targetRoleTitle.test(normalized);
+  if (targetRoleTitle.test(normalized)) return true;
+
+  const compound = /^(.+?)\s*\(([^()]+)\)$|^(.+?)\s*\/\s*([^/]+)$/.exec(normalized);
+  if (!compound) return false;
+  const [, primary, parenthetical, left, right] = compound;
+  return targetRoleTitle.test((primary ?? left).trim())
+    && targetRoleTitle.test((parenthetical ?? right).trim());
 }
