@@ -17,12 +17,14 @@ test('vacancy search handles blank queries and missing advert details', () => {
 test('target role filtering matches only the requested title families', () => {
   for (const title of ['Business Analyst', 'Technical Business Analyst', 'IT Analyst',
     'Systems Analyst', 'Product Owner', 'Technical Product Owner', 'Sr. Business Analyst',
-    'Lead Technical BA', 'IT Analyst II', 'Senior Technical Product Owner']) {
+    'Lead Technical BA', 'IT Analyst II', 'Senior Technical Product Owner',
+    'Technical Business Analyst (Product Owner)', 'Senior IT Analyst / Systems Analyst']) {
     assert.equal(vacancyMatchesTargetRole(title), true, title);
   }
   for (const title of ['Backend Engineer', 'Technical Analyst', 'Product Manager',
     'Integration Analyst', 'Salesforce Business Analyst', 'Assistant to the Product Owner',
-    'Business Analyst Recruiter', 'On-site Analyst', '']) {
+    'Business Analyst Recruiter', 'On-site Analyst', 'Business Analyst (Recruiter)',
+    'Product Owner / Backend Engineer', 'Salesforce Business Analyst (Product Owner)', '']) {
     assert.equal(vacancyMatchesTargetRole(title), false, title);
   }
 });
