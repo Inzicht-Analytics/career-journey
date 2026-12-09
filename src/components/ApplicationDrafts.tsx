@@ -32,11 +32,13 @@ export default function ApplicationDrafts(role: DraftRole & {
 
   async function load() {
     setBusy(true);
+    setLoaded(false);
     try {
       const rows = await loadDocuments(role.userId, key);
       versions.current = Object.fromEntries(rows.map(row => [row.document_key, row.revision]));
       const master = rows.find(row => row.document_key === 'master');
       const draft = rows.find(row => row.document_key === key);
+      setEvidence('');
       setName(master?.applicant_name ?? '');
       setSource(master?.cv ?? '');
       setDrafts(draft ? { cv: draft.cv, letter: draft.letter } : null);
@@ -68,6 +70,7 @@ export default function ApplicationDrafts(role: DraftRole & {
 
   function suggest() {
     const lines = suggestHighlights(source, role);
+    dirty.current = true;
     setEvidence(lines.join('\n'));
     setNotice(lines.length ? 'Review the suggested examples before drafting.' : 'No matching examples found. Enter relevant achievements from your CV below.');
   }
@@ -93,7 +96,7 @@ export default function ApplicationDrafts(role: DraftRole & {
         <button className="button button-quiet" disabled={!source.trim() || Boolean(evidence.trim())} onClick={suggest}>Suggest examples from my CV</button>
 
         <label>Relevant achievements, one per line<textarea rows={4} value={evidence} onChange={e => setEvidence(e.target.value)} /></label>
-        <button className="button button-primary" disabled={!source.trim() || !evidence.trim()} onClick={() => { dirty.current = true; setDrafts(createApplicationDrafts(source, evidence.split('\n'), role, name)); }}>Create drafts</button>
+        <button className="button button-primary" disabled={!source.trim() || !evidence.trim()} onClick={() => { dirty.current = true; setNotice(''); setDrafts(createApplicationDrafts(source, evidence.split('\n'), role, name)); }}>Create drafts</button>
       </> : <>
         <label>Tailored CV<textarea rows={10} value={drafts.cv} onChange={e => setDrafts({ ...drafts, cv: e.target.value })} /></label>
         <button className="button button-quiet" disabled={!drafts.cv.trim()} onClick={() => download(drafts.cv, filename + '-CV.txt')}>Download CV (.txt)</button>

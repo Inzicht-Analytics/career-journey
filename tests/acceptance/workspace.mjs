@@ -115,13 +115,13 @@ try {
   await editor.getByText('Master CV saved to your account.').waitFor();
   await editor.getByRole('button', { name: 'Suggest examples from my CV' }).click();
   await editor.getByRole('button', { name: 'Create drafts' }).click();
-  await editor.getByLabel('Cover letter', { exact: true }).fill('An edited fixture letter.');
+  await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('An edited fixture letter.');
   await editor.getByRole('button', { name: 'Save both drafts' }).click();
   await editor.getByText('Both drafts saved to this vacancy.').waitFor();
   await page.reload();
   await page.getByRole('button', { name: 'Tailor CV & cover letter' }).first().click();
-  await editor.getByLabel('Cover letter', { exact: true }).waitFor();
-  assert.equal(await editor.getByLabel('Cover letter', { exact: true }).inputValue(), 'An edited fixture letter.');
+  await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).waitFor();
+  assert.equal(await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).inputValue(), 'An edited fixture letter.');
   await editor.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'View follow-ups' }).click();
 
