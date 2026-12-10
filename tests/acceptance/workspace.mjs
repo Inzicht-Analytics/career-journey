@@ -117,11 +117,16 @@ try {
   await editor.getByRole('button', { name: 'Create drafts' }).click();
   await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('An edited fixture letter.');
   await editor.getByRole('button', { name: 'Save both drafts' }).click();
-  await editor.getByText('Both drafts saved to this vacancy.').waitFor();
+  await editor.getByRole('button', { name: 'Both drafts saved ✓' }).waitFor();
+  assert.match(await editor.getByRole('status').innerText(), /Reopen this vacancy/);
   await page.reload();
   await page.getByRole('button', { name: 'Tailor CV & cover letter' }).first().click();
   await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).waitFor();
   assert.equal(await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).inputValue(), 'An edited fixture letter.');
+  await editor.getByRole('textbox', { name: 'Cover letter', exact: true }).fill('Second saved edit.');
+  await editor.getByRole('button', { name: 'Save both drafts' }).click();
+  await editor.getByRole('button', { name: 'Both drafts saved ✓' }).waitFor();
+  assert.ok([...documents.values()].some(document => document.letter === 'Second saved edit.'));
   await editor.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'View follow-ups' }).click();
 

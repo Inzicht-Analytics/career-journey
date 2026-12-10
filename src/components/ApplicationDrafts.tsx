@@ -3,6 +3,8 @@ import { createApplicationDrafts, suggestHighlights, type DraftRole } from '../l
 
 import { loadDocuments, saveDocument, vacancyDraftKey } from '../lib/draftStorage';
 
+const savedNotice = 'Both drafts saved. Reopen this vacancy and select “Tailor CV & cover letter” to find them.';
+
 function download(text: string, filename: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');
@@ -60,7 +62,7 @@ export default function ApplicationDrafts(role: DraftRole & {
       versions.current[documentKey] = await saveDocument(role.userId, documentKey,
         versions.current[documentKey], { ...value, applicant_name: name });
       dirty.current = !master ? false : Boolean(evidence.trim());
-      setNotice(master ? 'Master CV saved to your account.' : 'Both drafts saved to this vacancy.');
+      setNotice(master ? 'Master CV saved to your account.' : savedNotice);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Save failed. Your edits are still here.');
     } finally {
@@ -86,7 +88,7 @@ export default function ApplicationDrafts(role: DraftRole & {
       <p><strong>{role.title}</strong>{role.company && ' · ' + role.company}</p>
       <details><summary>Job description</summary><p className="draft-description">{role.description || 'No description supplied.'}</p></details>
       <p>Save to your account to reopen your work on another device.</p>
-      <p role="status">{busy ? 'Working…' : notice}</p>
+      {(!drafts || !loaded) && <p role="status">{busy ? 'Working…' : notice}</p>}
       {!loaded && !busy && <button className="button button-quiet" onClick={() => void load()}>Retry loading</button>}
       <fieldset disabled={busy || !loaded} onChange={() => { dirty.current = true; setNotice(''); }}>
       {!drafts ? <>
@@ -102,7 +104,10 @@ export default function ApplicationDrafts(role: DraftRole & {
         <button className="button button-quiet" disabled={!drafts.cv.trim()} onClick={() => download(drafts.cv, filename + '-CV.txt')}>Download CV (.txt)</button>
         <label>Cover letter<textarea rows={10} value={drafts.letter} onChange={e => setDrafts({ ...drafts, letter: e.target.value })} /></label>
         <button className="button button-quiet" disabled={!drafts.letter.trim()} onClick={() => download(drafts.letter, filename + '-cover-letter.txt')}>Download letter (.txt)</button>
-        <button className="button button-primary" disabled={!drafts.cv.trim() || !drafts.letter.trim()} onClick={() => void save(false)}>Save both drafts</button>
+        <button className="button button-primary" disabled={!drafts.cv.trim() || !drafts.letter.trim()} onClick={() => void save(false)}>
+          {busy && loaded ? 'Saving…' : notice === savedNotice ? 'Both drafts saved ✓' : 'Save both drafts'}
+        </button>
+        {loaded && <p role="status">{busy ? 'Saving both drafts…' : notice}</p>}
       </>}
       </fieldset>
     </dialog>
