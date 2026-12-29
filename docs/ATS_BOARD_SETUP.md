@@ -36,4 +36,4 @@ All reads and writes use the signed-in user's RLS permissions. No service-role c
 - Imported jobs are suggestions only, not submitted applications. Original adverts must be checked before applying.
 - Scores are indicative and limited by incomplete job descriptions. Hiring eligibility from South Africa, true remote conditions and salaries must be independently verified.
 - Only the latest 500 imported records appear; older rows remain in the database.
-- GitHub PR changes require CI and CodeRabbit review before merging.
+- Pull requests need passing CI and the owner's approval before merging.

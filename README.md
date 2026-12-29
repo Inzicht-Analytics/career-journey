@@ -95,4 +95,4 @@ See [employer board setup](docs/ATS_BOARD_SETUP.md) and the [vacancy discovery d
 - Use only the publishable key in the browser. Keep secret and service-role keys on the server.
 - Row-level security protects every user-owned record.
 - Never use Feno's Supabase credentials. This app has its own project (`duujovqubfxidurbtnrj`, London).
-- Merge to `main` only after CI passes, CodeRabbit has reviewed the change and the owner approves. A merge deploys to production.
+- Merge to `main` only after CI passes and the owner approves. A merge deploys to production. CodeRabbit review is paused (since December 2026) and is not required.
