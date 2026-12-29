@@ -1,10 +1,15 @@
 # Career Journey acceptance testing
 
-## Local browser smoke test
+## Local browser smoke tests
 
-The test runs the app on a narrow browser viewport with synthetic Supabase responses. It verifies form validation, follow-up persistence, the due list, status failure and retry, reload, and deletion. It does not call a real Supabase project or ATS.
+Two tests run the app on a narrow browser viewport with synthetic Supabase responses. Neither calls a real Supabase project or ATS.
 
-Install Playwright for the smoke test without changing the application's lockfile, then provision Chromium if an executable is not already available.
+| Test | What it verifies |
+| --- | --- |
+| `tests/acceptance/workspace.mjs` | Form validation, follow-up persistence, the due list, status failure and retry, reload, and deletion |
+| `tests/acceptance/discovery.mjs` | At 320 px: job discovery, a refresh where one board fails, saving a listing, and saving it again |
+
+Install Playwright for the smoke tests without changing the application's lockfile, then provision Chromium if an executable is not already available.
 
 ```sh
 npm ci
@@ -15,7 +20,14 @@ VITE_SUPABASE_URL=https://career-journey-fixture.supabase.co \
   npm run dev -- --port 3000 --strictPort
 ```
 
-In a second terminal, run `node tests/acceptance/workspace.mjs`. Set `CHROMIUM_PATH` to use an installed browser. Set `PLAYWRIGHT_MODULE` to an existing Playwright module if using a managed browser runner.
+In a second terminal, run:
+
+```sh
+node tests/acceptance/workspace.mjs
+node tests/acceptance/discovery.mjs
+```
+
+Each prints a line that starts with `Passed`. Set `CHROMIUM_PATH` to use an installed browser. Set `PLAYWRIGHT_MODULE` to an existing Playwright module if using a managed browser runner.
 
 ## Authenticated release acceptance
 

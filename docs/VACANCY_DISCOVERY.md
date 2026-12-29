@@ -1,4 +1,6 @@
-# Vacancy discovery integration plan
+# Vacancy discovery design
+
+Greenhouse and Lever import, the review queue and the board list are built; Ashby and broader search are not. For how to use it, see [employer board setup](ATS_BOARD_SETUP.md).
 
 ## Provider strategy
 
