@@ -1,11 +1,11 @@
-# Supabase setup
+# Supabase files
 
-Create a **new, dedicated Supabase project** for Career Journey. Do not reuse Feno's project.
+| Path | What it holds |
+| --- | --- |
+| `migrations/` | Database schema changes, in order. Add a new file for each change; do not edit one that has been applied |
+| `functions/sync-employer-jobs/` | The Edge Function that imports job listings |
+| `config.toml` | Settings for the Supabase CLI |
 
-After provisioning:
-1. Copy the project URL and publishable/anon key into local `.env.local`.
-2. Apply SQL migrations in order using the Supabase CLI or SQL editor.
-3. Enable email authentication and configure redirect URLs for local and deployed environments.
-4. Create private storage buckets for CVs and application documents with user-scoped policies before enabling uploads.
+Career Journey already has its own Supabase project. For local settings, sign-in and hosting, see [Supabase setup](../docs/SUPABASE_SETUP.md). To deploy the Edge Function, see [employer board setup](../docs/ATS_BOARD_SETUP.md#deploy-the-edge-function).
 
-No Supabase project credentials are committed to this repository.
+Never use Feno's project, and never commit keys to this repository.

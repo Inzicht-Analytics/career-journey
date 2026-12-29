@@ -3,7 +3,7 @@
 ## 001 — Keep Career Journey separate from Feno
 **Status:** Accepted
 
-Career Journey has its own private repository, dedicated Supabase project, authentication, storage, deployment and secrets. No shared application data or database. This avoids permission, privacy and operational coupling.
+Career Journey has its own repository, dedicated Supabase project, authentication, storage, deployment and secrets. No shared application data or database. This avoids permission, privacy and operational coupling.
 
 ## 002 — Use React, TypeScript and Vite
 **Status:** Accepted

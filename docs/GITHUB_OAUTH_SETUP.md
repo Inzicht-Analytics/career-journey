@@ -5,15 +5,15 @@ GitHub sign-in is an additional sign-in option. Email magic-link sign-in remains
 ## Configuration
 
 1. In [Supabase → Authentication → Sign In / Providers](https://supabase.com/dashboard/project/duujovqubfxidurbtnrj/auth/providers), expand **GitHub**. The provider must be enabled with a GitHub OAuth App Client ID and Client Secret.
-2. In GitHub (signed into the account that owns the OAuth App), open **Settings → Developer settings → OAuth Apps → New OAuth App**: https://github.com/settings/developers. Register a dedicated app named **Career Journey (Preview)**.
-3. Set **Homepage URL** to the stable Vercel Preview branch alias:
-   `https://career-journey-git-feat-opportunity-ca-53725c-inzicht-analytics.vercel.app`
+2. In GitHub (signed into the account that owns the OAuth App), open **Settings → Developer settings → OAuth Apps → New OAuth App**: https://github.com/settings/developers. Register a dedicated app for Career Journey.
+3. Set **Homepage URL** to the production address:
+   `https://career-journey-two.vercel.app`
 4. Set **Authorization callback URL** to the **Supabase callback** (not the Vercel domain):
    `https://duujovqubfxidurbtnrj.supabase.co/auth/v1/callback`
 5. Leave **Enable Device Flow** off. Register the app. Copy the Client ID and generate a Client Secret.
 6. Enter both GitHub OAuth values **directly in the Supabase dashboard** under the GitHub provider and enable/save it. Never send the Client Secret in chat, commit it to GitHub, or add it to `VITE_` variables on Vercel.
-7. In [Supabase → Authentication → URL Configuration](https://supabase.com/dashboard/project/duujovqubfxidurbtnrj/auth/url-configuration), keep the existing Preview branch domain in the allowed **Redirect URLs**. The app calls `signInWithOAuth({ provider: 'github', options: { redirectTo: window.location.origin } })`.
-8. Open the **stable, allowlisted Preview branch alias from step 3**, not a deployment-specific Vercel URL, in a normal browser tab. Select **Continue with GitHub** and authorize on GitHub. You should return to the same Preview URL and see **Sign out**, the responsive navigation, and **Discover jobs**. If using a deployment-specific URL instead, that *exact* origin must first be allowlisted in Supabase Redirect URLs.
+7. In [Supabase → Authentication → URL Configuration](https://supabase.com/dashboard/project/duujovqubfxidurbtnrj/auth/url-configuration), add every address people sign in from to the allowed **Redirect URLs**: the production address, and any local or preview address you test with. The app calls `signInWithOAuth({ provider: 'github', options: { redirectTo: window.location.origin } })`.
+8. Open the app at an allowed address in a normal browser tab. Select **Continue with GitHub** and authorize on GitHub. You should return to the same address and see **Sign out** and **Discover jobs**. A deployment-specific Vercel URL works only if that *exact* origin is in Redirect URLs.
 
 ## Existing account and data
 
@@ -23,8 +23,8 @@ If you see an unexpectedly empty workspace after signing in with GitHub, **do no
 
 Do not request elevated GitHub `repo` scopes for sign-in. This feature does not read repositories or request repository authorization.
 
-## Release gate
+## Keep secrets in Supabase
 
-Do not merge this PR to `main` until CI passes, CodeRabbit has reviewed all changed code, actionable findings are resolved, the updated `sync-employer-jobs` Edge Function is deployed and its import behaviour verified, and the allowlisted Preview OAuth sign-in, persistence and job discovery flows are tested. Obtain explicit owner approval before merge. Authentication secrets must stay in Supabase's provider settings.
+The GitHub Client Secret belongs only in Supabase's provider settings. If it is ever exposed, generate a new one in GitHub and replace it there.
 
 Sources: [Supabase GitHub OAuth setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-github), [Supabase OAuth JS reference](https://supabase.com/docs/reference/javascript/auth-signinwithoauth), [Supabase identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking).

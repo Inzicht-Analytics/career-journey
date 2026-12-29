@@ -1,6 +1,18 @@
 # My Career Journey
 
-A private, personal job-search workspace for managing opportunities, evaluating role fit, and organising applications.
+A personal job-search workspace: track opportunities, see how well each role fits and why, find listings on employers' own job boards, and draft applications.
+
+**Live at https://career-journey-two.vercel.app** (sign-in required). The code is public; each account's data is private to that account.
+
+## What it does
+
+- **Opportunities:** add, edit, search and filter roles, and move each one through nine statuses from *Saved* to *Offer* or *Archived*.
+- **Follow-ups:** set a date and time on a role and see what is overdue, due today and upcoming.
+- **Fit score:** a score out of 100 across six weighted areas, with the reasons and any warnings shown. It supports a decision; it does not predict a hiring outcome.
+- **Discover jobs:** import listings from the Greenhouse and Lever boards of employers you choose, ranked by fit. Links open five South African job sites to search by hand.
+- **Application drafts:** keep one master CV, and draft a CV and cover letter for each role. Drafts are built from your own text by fixed rules, not AI, and download as `.txt`.
+
+Nothing is ever sent to an employer.
 
 ## Product boundaries
 
@@ -14,61 +26,73 @@ A private, personal job-search workspace for managing opportunities, evaluating 
 
 ## Stack
 
-- React + TypeScript + Vite
-- Supabase for authentication, Postgres and private file storage
+- React, TypeScript and Vite
+- Supabase for sign-in, Postgres and one Edge Function
 - GitHub Actions for CI
-- Vercel hosts the current Preview deployment; production remains on `main`
-
-## Supabase project
-
-A dedicated Supabase project has been provisioned:
-
-- Project ref: `duujovqubfxidurbtnrj`
-- Region: London (`eu-west-2`)
-- Project URL: `https://duujovqubfxidurbtnrj.supabase.co`
-
-See [Supabase setup](docs/SUPABASE_SETUP.md) for local configuration and authentication setup, and [GitHub OAuth setup](docs/GITHUB_OAUTH_SETUP.md) to enable optional GitHub sign-in. Never use Feno's Supabase credentials.
+- Vercel for hosting: `main` is production, and each pull request gets a preview
 
 ## Getting started
 
-1. Install Node.js **22.12+** (a current Node 22 LTS release is recommended) and npm. The regression test runner uses Node.js TypeScript type stripping.
-2. Run `npm install`.
-3. Copy `.env.example` to `.env.local` and add the project's publishable key.
-4. Run `npm run dev`.
+You need Node.js **22.12 or later** and npm.
 
-The Supabase database schema and private document bucket are provisioned. Magic-link email sign-in and opportunity create/edit/delete persistence have been verified by an authenticated user on the Preview app (18 November 2026). Keep production on `main` until CI, CodeRabbit review and discovery workflow testing are complete.
+1. Run `npm install`.
+2. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_PUBLISHABLE_KEY` to the project's publishable key.
+3. Run `npm run dev` and open http://localhost:5173.
+
+Sign in with an email link or GitHub. For sign-in to return to your local app, its address must be in the Supabase redirect list: see [Supabase setup](docs/SUPABASE_SETUP.md).
 
 ## Scripts
 
-- `npm run dev` — local development
-- `npm run build` — production build
-- `npm run preview` — preview production build
-- `npm run typecheck` — TypeScript checks
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts local development |
+| `npm test` | Runs the unit tests |
+| `npm run typecheck` | Checks the types |
+| `npm run build` | Checks the types and builds for production |
+| `npm run preview` | Serves the production build locally |
+
+CI runs the type check, tests and build on every pull request and on `main`. The browser checks are run by hand: see [acceptance testing](docs/ACCEPTANCE_TESTING.md).
+
+## Discover jobs
+
+1. Select **Add employer board** and enter the employer's name, provider and *board token* or *site slug*, as shown on its official careers site.
+2. Select **Refresh listings** to import from up to 20 boards, 300 listings each.
+3. Filter by text, role, review status, minimum fit and work arrangement. The list shows the latest 500 imports.
+4. Select **Save to opportunities** to track a listing.
+
+Know the limits:
+
+- It only covers the boards you add, so it is not a full job search. With no boards there are no listings.
+- Refresh is manual, not scheduled.
+- A board may leave out salary, industry or hiring restrictions, and links can go stale. A neutral score does not mean you are eligible. Check the original advert before you apply.
+
+See [employer board setup](docs/ATS_BOARD_SETUP.md) and the [vacancy discovery design](docs/VACANCY_DISCOVERY.md).
 
 ## Project map
 
-- `src/` — application source
-- `docs/PRODUCT_REQUIREMENTS.md` — product scope and acceptance criteria
-- `docs/ARCHITECTURE.md` — technical architecture and boundaries
-- `docs/DECISIONS.md` — recorded architecture decisions
-- `docs/SUPABASE_SETUP.md` — provisioned backend and local setup
-- `supabase/migrations/` — database migrations
-- `.github/workflows/` — CI
+| Path | What it holds |
+| --- | --- |
+| `src/` | The app |
+| `supabase/functions/sync-employer-jobs/` | Edge Function that imports listings |
+| `supabase/migrations/` | Database migrations |
+| `tests/`, `tests/acceptance/` | Unit tests and browser checks |
+| `.github/workflows/ci.yml` | CI |
+| `.github/workflows/devpilot-pilot.yml`, [`.github/devpilot/`](.github/devpilot/README.md) | The supervised [DevPilot](https://github.com/Inzicht-Analytics/devpilot) pilot, started by hand |
+
+## Documentation
+
+- [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
+- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/DECISIONS.md)
+- [Supabase setup](docs/SUPABASE_SETUP.md) and [GitHub sign-in setup](docs/GITHUB_OAUTH_SETUP.md)
+- [Employer board setup](docs/ATS_BOARD_SETUP.md) and [vacancy discovery design](docs/VACANCY_DISCOVERY.md)
+- [Acceptance testing](docs/ACCEPTANCE_TESTING.md)
+- [Phase 2 delivery notes](docs/PHASE_2.md)
+- [Current roadmap](https://github.com/Inzicht-Analytics/career-journey/issues/21)
 
 ## Security
 
-Never commit secrets or real CV / application documents. Use only the publishable key in browser configuration; keep secret/service-role keys server-side only. All user-owned records are protected by database RLS.
-
-
-## Employer-board discovery and job matching (Preview)
-
-The **Discover jobs** section can manage employer-specific Greenhouse and Lever public boards, import up to 300 listings per board on a manual refresh, and rank the most recent 500 imported vacancies using the existing explainable fit model. Filters include text, review status and minimum fit.
-
-- Select **Add employer board** and enter the real employer's name, ATS provider and *board token/site slug* as shown by its official careers site.
-- Select **Refresh listings** to invoke the authenticated Supabase `sync-employer-jobs` Edge Function. The function uses the signed-in user's JWT with owner-scoped RLS; it does not crawl arbitrary websites.
-- Inspect source, last retrieval date, fit breakdown and screening caveats. **Save to opportunities** is always an explicit user action; no applications are sent.
-- An employer's board API may omit salary, industry, remote/hiring restrictions or full job text. Neutral/unverified scoring is not proof of eligibility. Links can go stale.
-- This is not a comprehensive job search: without configured, verified boards there will be no discovered vacancies. Refresh is user-triggered, not scheduled.
-- Do not merge changes to `main` before GitHub CI passes, CodeRabbit has reviewed the PR, review findings are addressed, the updated `sync-employer-jobs` Supabase Edge Function has been deployed and verified, Preview OAuth/persistence/discovery flows have been tested, and the repository owner explicitly approves the merge.
-
-See [employer board setup](docs/ATS_BOARD_SETUP.md) and [vacancy discovery design](docs/VACANCY_DISCOVERY.md).
+- Never commit secrets, or real CVs and application documents.
+- Use only the publishable key in the browser. Keep secret and service-role keys on the server.
+- Row-level security protects every user-owned record.
+- Never use Feno's Supabase credentials. This app has its own project (`duujovqubfxidurbtnrj`, London).
+- Merge to `main` only after CI passes and the owner approves. A merge deploys to production. CodeRabbit review is paused (since December 2026) and is not required.

@@ -2,7 +2,7 @@
 
 Career Journey reads *public employer-specific* Greenhouse and Lever ATS feeds. It does not scrape arbitrary URLs or search all job websites.
 
-## Add boards from the signed-in Preview app
+## Add boards from the app
 
 1. Go to **Discover jobs** → **Add employer board**.
 2. Open the employer's *official* careers site and follow its job-board link.
@@ -35,5 +35,5 @@ All reads and writes use the signed-in user's RLS permissions. No service-role c
 - No preconfigured employer boards or sample vacancies are presented as real live listings.
 - Imported jobs are suggestions only, not submitted applications. Original adverts must be checked before applying.
 - Scores are indicative and limited by incomplete job descriptions. Hiring eligibility from South Africa, true remote conditions and salaries must be independently verified.
-- Only the latest 500 imported records appear in the first release; older rows remain in the database.
-- GitHub PR changes require CI and CodeRabbit review before merging.
+- Only the latest 500 imported records appear; older rows remain in the database.
+- Pull requests need passing CI and the owner's approval before merging.

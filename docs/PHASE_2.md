@@ -1,5 +1,7 @@
 # Phase 2 — opportunity capture and fit scoring
 
+Delivery notes for a finished phase, now live on `main`. For current work, see the [roadmap issue](https://github.com/Inzicht-Analytics/career-journey/issues/21).
+
 ## Delivered in this phase
 
 - Typed opportunity model and application-status vocabulary.
@@ -15,17 +17,21 @@
 
 - Opportunities are stored in Supabase and retrieved for the authenticated account, including across supported devices. An opportunity is considered saved only after the database confirms the write. See [Supabase setup](./SUPABASE_SETUP.md).
 - The URL is stored as provenance; this client does not scrape arbitrary websites. Job-board pages often block browser scraping and untrusted URLs require server-side validation.
-- Greenhouse and Lever public employer-board discovery is available in Preview, using verified employer-specific board tokens. This is not global job search. See [ATS setup](./ATS_BOARD_SETUP.md).
+- Greenhouse and Lever public employer-board discovery is available, using verified employer-specific board tokens. This is not global job search. See [ATS setup](./ATS_BOARD_SETUP.md).
 - Currency conversion is intentionally not guessed. Non-ZAR salary is flagged until a dated FX source is connected.
 - Fit scores are heuristic decision support, not an employment or hiring prediction.
 
 ## Vacancy source research
 
-A provider strategy is documented in [VACANCY_DISCOVERY.md](./VACANCY_DISCOVERY.md). The first integrations should use employer-owned Greenhouse and Lever public feeds, with an employer-board registry. Ashby requires a jobsRead permission and listedOnly=true for public display. These are employer-board feeds, not a universal job-search index; broad discovery requires a licensed search provider or a curated board registry.
+A provider strategy is documented in [VACANCY_DISCOVERY.md](./VACANCY_DISCOVERY.md). The first integrations use employer-owned Greenhouse and Lever public feeds, with an employer-board registry. Ashby requires a jobsRead permission and listedOnly=true for public display. These are employer-board feeds, not a universal job-search index; broad discovery requires a licensed search provider or a curated board registry.
 
-## Next integration work
+## Delivered since
 
-1. Supabase and authenticated CRUD are implemented; continue testing account scoping and failure recovery.
-2. Greenhouse/Lever employer-board import and review queue are implemented in Preview; continue provider and hiring-eligibility verification.
-3. Add a dated FX provider and salary normalisation.
-4. Add reminders, private document workflows, interview notes and calendar/email integrations with explicit consent.
+- Greenhouse and Lever board import with a review queue.
+- Follow-up dates, with overdue, due today and upcoming lists.
+- A master CV, and CV and cover-letter drafts for each role.
+
+## Not built yet
+
+- A dated FX provider and salary normalisation.
+- File uploads, interview notes, and calendar or email integrations with explicit consent.

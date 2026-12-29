@@ -18,7 +18,7 @@ Career Journey uses its own Supabase project, separate from Feno.
 
 ## Authentication
 
-The client now uses Supabase Auth email magic links via `signInWithOtp`. Email auth is enabled by default on Supabase projects. Set the Site URL to the deployed Career Journey origin and allow each exact redirect origin used for local development and production. The app redirects back to the current origin after the user clicks the link.
+People sign in with an email magic link (`signInWithOtp`) or, if it is set up, [GitHub](GITHUB_OAUTH_SETUP.md). Email auth is enabled by default on Supabase projects. Set the Site URL to the deployed Career Journey origin and allow each exact redirect origin used for local development and production. The app redirects back to the current origin after the user clicks the link.
 
 Supabase's built-in email service is evaluation-only: it sends only to email addresses belonging to the Supabase organisation team and is currently limited to 2 messages per hour. Before relying on sign-in for regular use, configure a custom SMTP provider in Authentication → SMTP Settings and verify the sender domain. Never commit SMTP credentials. See the [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp).
 
@@ -26,14 +26,19 @@ Supabase's built-in email service is evaluation-only: it sends only to email add
 
 After sign-in, opportunities are loaded from and upserted to `public.opportunities`. Deletes are sent to Postgres. The client relies on authenticated-user RLS policies; it does not use a service-role key. The opportunity adapter maps the UI's `preparing` status to the database's `ready_to_apply` status and normalises unsupported employment values to `unknown`.
 
-The hosted database provisions profiles, opportunities, employer boards, imported vacancies, contacts, reminders, application document metadata, and the private `career-documents` Storage bucket. All application tables have RLS enabled and owner-scoped policies.
+The hosted database provisions profiles, opportunities, employer boards, imported vacancies, contacts, reminders, application document metadata, application drafts, and the private `career-documents` Storage bucket. All application tables have RLS enabled and owner-scoped policies.
 
-## Remaining integration work
+The app does not use profiles, contacts, reminders, document metadata or the Storage bucket yet. See [Architecture](ARCHITECTURE.md#data-domains).
 
-- Run a real magic-link sign-in using the intended account after URL configuration and SMTP are set.
-- Verify create, edit, status update, delete, refresh, and cross-device persistence with an authenticated user.
-- Configure deployment environment variables and the production redirect URL when the hosting target is selected.
-- Add profile editing, document uploads, reminders, and ATS discovery UI in subsequent increments.
+An authenticated user verified magic-link sign-in, and creating, editing and deleting opportunities, on 18 November 2026.
+
+## Hosting
+
+In Vercel, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for each environment that builds the app. Add the production address, `https://career-journey-two.vercel.app`, to the Supabase redirect URLs.
+
+## Edge Function
+
+`sync-employer-jobs` imports job listings. To deploy it, see [employer board setup](ATS_BOARD_SETUP.md#deploy-the-edge-function).
 
 ## Deploying migrations
 
